@@ -1,30 +1,25 @@
 import { useMemo, useState } from "react";
-import {
-  buildCredentialPackage,
-  credentialStatusLabels,
-  type AppState,
-  type Credential,
-} from "../../domain";
-import { downloadCredentialPackageJson, formatDateTime, shortHash } from "../../services";
+import { credentialStatusLabels, type AppState, type Credential } from "../../domain";
+import { formatDateTime, shortHash } from "../../services";
 
 interface IssuerCredentialsTabProps {
-  state: AppState;
   selectedOrg: AppState["organizations"][number];
   orgCredentials: AppState["credentials"];
   onSelectCredentialForVerify: (credential: Credential) => void;
   onOpenCredentialDetail: (credentialId: string) => void;
   onOpenRevokeModal: (credential: Credential) => void;
   onOpenReissueModal: (credential: Credential) => void;
+  onDownloadPackage: (credential: Credential) => void;
 }
 
 export function IssuerCredentialsTab({
-  state,
   selectedOrg,
   orgCredentials,
   onSelectCredentialForVerify,
   onOpenCredentialDetail,
   onOpenRevokeModal,
   onOpenReissueModal,
+  onDownloadPackage,
 }: IssuerCredentialsTabProps) {
   const [credSearch, setCredSearch] = useState<string>("");
   const [credFilterStatus, setCredFilterStatus] = useState<string>("ALL");
@@ -148,10 +143,7 @@ export function IssuerCredentialsTab({
                       <button
                         type="button"
                         className="btn-secondary btn-xs"
-                        onClick={() => {
-                          const pkg = buildCredentialPackage(state, cred.id);
-                          if (pkg) downloadCredentialPackageJson(cred.code, pkg);
-                        }}
+                        onClick={() => onDownloadPackage(cred)}
                       >
                         Tải .json
                       </button>

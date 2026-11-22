@@ -4,6 +4,7 @@ import type {
   Credential,
   IssuerSubTab,
   NoticeBanner,
+  RunAction,
   UserRole,
 } from "../../domain";
 import { IssuerBatchesTab } from "./IssuerBatchesTab";
@@ -23,13 +24,13 @@ interface IssuerPortalProps {
   selectedBatchEntries: BatchEntry[];
   orgCredentials: AppState["credentials"];
   onSelectBatch: (batchId: string) => void;
-  onStateChange: (next: AppState) => void;
+  runAction: RunAction;
   onNotify: (tone: NoticeBanner["tone"], message: string) => void;
-  onOpenPublishModal: (batchId: string) => void;
   onSelectCredentialForVerify: (credential: Credential) => void;
   onOpenCredentialDetail: (credentialId: string) => void;
   onOpenRevokeModal: (credential: Credential) => void;
   onOpenReissueModal: (credential: Credential) => void;
+  onDownloadPackage: (credential: Credential) => void;
 }
 
 export function IssuerPortal({
@@ -45,13 +46,13 @@ export function IssuerPortal({
   selectedBatchEntries,
   orgCredentials,
   onSelectBatch,
-  onStateChange,
+  runAction,
   onNotify,
-  onOpenPublishModal,
   onSelectCredentialForVerify,
   onOpenCredentialDetail,
   onOpenRevokeModal,
   onOpenReissueModal,
+  onDownloadPackage,
 }: IssuerPortalProps) {
   return (
     <div className="page-stack">
@@ -104,9 +105,8 @@ export function IssuerPortal({
           selectedBatchEntries={selectedBatchEntries}
           onSelectBatch={onSelectBatch}
           onSubTabChange={onSubTabChange}
-          onStateChange={onStateChange}
+          runAction={runAction}
           onNotify={onNotify}
-          onOpenPublishModal={onOpenPublishModal}
           onSelectCredentialForVerify={onSelectCredentialForVerify}
           onOpenCredentialDetail={onOpenCredentialDetail}
         />
@@ -114,24 +114,22 @@ export function IssuerPortal({
 
       {subTab === "credentials" && (
         <IssuerCredentialsTab
-          state={state}
           selectedOrg={selectedOrg}
           orgCredentials={orgCredentials}
           onSelectCredentialForVerify={onSelectCredentialForVerify}
           onOpenCredentialDetail={onOpenCredentialDetail}
           onOpenRevokeModal={onOpenRevokeModal}
           onOpenReissueModal={onOpenReissueModal}
+          onDownloadPackage={onDownloadPackage}
         />
       )}
 
       {subTab === "catalog" && (
         <IssuerCatalogTab
-          state={state}
           selectedOrg={selectedOrg}
           orgCourses={orgCourses}
           orgLearners={orgLearners}
-          onStateChange={onStateChange}
-          onNotify={onNotify}
+          runAction={runAction}
         />
       )}
     </div>

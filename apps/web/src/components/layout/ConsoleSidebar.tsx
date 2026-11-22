@@ -1,7 +1,6 @@
 import {
   roleLabels,
   type ConsolePage,
-  type IssuerWallet,
   type Organization,
   type TrustedChain,
   type UserRole,
@@ -14,7 +13,6 @@ interface ConsoleSidebarProps {
   role: UserRole;
   organizations: Organization[];
   selectedOrg: Organization | null;
-  activeOrgWallet: IssuerWallet | undefined;
   orgBatchesCount: number;
   orgCredentialsCount: number;
   catalogCount: number;
@@ -31,7 +29,6 @@ export function ConsoleSidebar({
   role,
   organizations,
   selectedOrg,
-  activeOrgWallet,
   orgBatchesCount,
   orgCredentialsCount,
   catalogCount,
@@ -89,10 +86,8 @@ export function ConsoleSidebar({
         </label>
 
         <div className="session-wallet-strip">
-          <span>Ví EVM đơn vị:</span>
-          <code>
-            {activeOrgWallet ? shortHash(activeOrgWallet.address, 8, 6) : "Chưa cấp ví active"}
-          </code>
+          <span>Ví EVM: giai đoạn on-chain</span>
+          <code>T-004 / T-005 (Off-chain)</code>
         </div>
       </div>
 
@@ -139,7 +134,7 @@ export function ConsoleSidebar({
             className={consolePage === "admin" ? "sidebar-link active" : "sidebar-link"}
             onClick={() => onSelectConsolePage("admin")}
           >
-            <span>Tổ chức & Ví EVM (Admin)</span>
+            <span>Quản trị Tổ chức (Admin)</span>
             <span className="nav-counter">{organizations.length}</span>
           </button>
           <button
@@ -157,9 +152,9 @@ export function ConsoleSidebar({
         <div className="sidebar-network-box">
           <span className="live-indicator">
             <span className="live-dot" />
-            Chain ID {primaryChain.chainId}
+            Off-chain API · Chain {primaryChain.chainId}
           </span>
-          <code>Registry: {shortHash(primaryChain.registryAddress, 8, 6)}</code>
+          <code>Anchor ref: {shortHash(primaryChain.registryAddress, 8, 6)}</code>
         </div>
 
         <button type="button" className="btn-secondary full-width" onClick={onBackToPublic}>

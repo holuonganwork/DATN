@@ -94,9 +94,9 @@
      - `Sổ Chứng chỉ (Credentials)` (`credentials`)
      - `Khóa học & Học viên` (`catalog`)
    - **Quản trị & Kiểm toán (Governance)**:
-     - `Tổ chức & Ví EVM (Admin)` (`admin`)
+     - `Quản trị Tổ chức (Admin)` (`admin`)
      - `Nhật ký Kiểm toán (Audit Trail)` (`events`)
-   - Bottom Sidebar Footer: Active EVM wallet status + `"← Về Website Công khai"` button.
+   - Bottom Sidebar Footer: Off-chain API / target Chain ID status + `"← Về Website Công khai"` button.
 2. **Main Console Workspace (`<div class="app-workspace">`)**:
    - **Top Workspace Header (`.workspace-topbar`)**: Breadcrumb, quick certificate search, and `"Xác thực ↗"` shortcut.
    - **Semantic Data Tables (`<table class="data-table">`)** & **6-Step Merkle Batch Pipeline**.

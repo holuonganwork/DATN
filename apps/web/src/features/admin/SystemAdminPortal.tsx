@@ -1,91 +1,58 @@
 import { useState, type FormEvent } from "react";
-import {
-  authorizeOrganizationWallet,
-  organizationStatusLabels,
-  registerOrganization,
-  updateOrganizationStatus,
-  type AppState,
-  type NoticeBanner,
-  type UserRole,
-} from "../../domain";
-import { shortHash } from "../../services";
+import { organizationStatusLabels, type AppState, type RunAction, type UserRole } from "../../domain";
+import { createIssuer, updateIssuerStatus } from "../../services";
 
 interface SystemAdminPortalProps {
   state: AppState;
   role: UserRole;
-  onSwitchRole: () => void;
-  onStateChange: (next: AppState, createdOrgId?: string) => void;
-  onNotify: (tone: NoticeBanner["tone"], message: string) => void;
+  runAction: RunAction;
+  onSwitchToAdminGate: () => void;
+  onOrganizationCreated: (orgId: string) => void;
 }
 
 export function SystemAdminPortal({
   state,
   role,
-  onSwitchRole,
-  onStateChange,
-  onNotify,
+  runAction,
+  onSwitchToAdminGate,
+  onOrganizationCreated,
 }: SystemAdminPortalProps) {
   const [orgCode, setOrgCode] = useState<string>("");
   const [orgLegalName, setOrgLegalName] = useState<string>("");
   const [orgDisplayName, setOrgDisplayName] = useState<string>("");
   const [orgVerificationRef, setOrgVerificationRef] = useState<string>("");
 
-  const [walletOrgId, setWalletOrgId] = useState<string>("");
-  const [walletAddress, setWalletAddress] = useState<string>("");
-
-  function handleRegisterOrg(event: FormEvent) {
+  async function handleRegisterOrg(event: FormEvent) {
     event.preventDefault();
-    const res = registerOrganization(state, {
-      code: orgCode,
-      legalName: orgLegalName,
-      displayName: orgDisplayName,
-      verificationRef: orgVerificationRef,
-    });
-    if (res.error) {
-      onNotify("danger", res.error);
-      return;
-    }
-    onStateChange(res.state, res.organization?.id);
+    const created = await runAction(
+      () =>
+        createIssuer({
+          code: orgCode,
+          legalName: orgLegalName,
+          displayName: orgDisplayName,
+          verificationRef: orgVerificationRef,
+        }),
+      (org) =>
+        `Đã tiếp nhận hồ sơ tổ chức ${org.displayName} (${org.code}) ở trạng thái chờ thẩm định.`,
+    );
+    if (!created) return;
+    onOrganizationCreated(created.id);
     setOrgCode("");
     setOrgLegalName("");
     setOrgDisplayName("");
     setOrgVerificationRef("");
-    onNotify(
-      "success",
-      `Đã tiếp nhận hồ sơ tổ chức ${orgDisplayName} (${orgCode}) ở trạng thái chờ thẩm định.`,
-    );
-  }
-
-  function handleAuthorizeWallet(event: FormEvent) {
-    event.preventDefault();
-    const targetOrgId = walletOrgId || state.organizations[0]?.id || "";
-    const res = authorizeOrganizationWallet(state, {
-      organizationId: targetOrgId,
-      chainId: 31337,
-      address: walletAddress,
-    });
-    if (res.error) {
-      onNotify("danger", res.error);
-      return;
-    }
-    onStateChange(res.state);
-    setWalletAddress("");
-    onNotify(
-      "success",
-      "Đã cấp phép địa chỉ ví EVM phát hành (các ví cũ của tổ chức đã tự động chuyển sang REVOKED).",
-    );
   }
 
   return (
     <div className="page-stack">
       <div className="page-title-bar">
         <div>
-          <span className="eyebrow">QUẢN TRỊ HỆ THỐNG & ỦY QUYỀN VÍ EVM (UC-01)</span>
-          <h1>Quản lý Đơn vị Đào tạo & Địa chỉ Ví Phát hành On-chain</h1>
+          <span className="eyebrow">QUẢN TRỊ HỆ THỐNG (UC-01)</span>
+          <h1>Quản lý Đơn vị Đào tạo & Trạng thái Hoạt động</h1>
         </div>
         {role !== "SYSTEM_ADMIN" && (
-          <button type="button" className="btn-secondary" onClick={onSwitchRole}>
-            Chuyển sang vai trò Quản trị Hệ thống
+          <button type="button" className="btn-secondary" onClick={onSwitchToAdminGate}>
+            Đăng nhập vai trò Quản trị Hệ thống
           </button>
         )}
       </div>
@@ -95,7 +62,7 @@ export function SystemAdminPortal({
           <div className="panel-head">
             <div>
               <span className="eyebrow">DANH BẠ TỔ CHỨC ĐÀO TẠO</span>
-              <h2>Trạng thái Pháp nhân & Ví đang ủy quyền</h2>
+              <h2>Trạng thái Pháp nhân & Quyền phát hành</h2>
             </div>
           </div>
 
@@ -105,7 +72,7 @@ export function SystemAdminPortal({
                 <tr>
                   <th>Mã</th>
                   <th>Tên tổ chức & Hồ sơ pháp lý</th>
-                  <th>Ví EVM đang hoạt động (1 ví duy nhất)</th>
+                  <th>Ví EVM ủy quyền</th>
                   <th>Trạng thái</th>
                   <th className="text-right">Thao tác quản trị</th>
                 </tr>
@@ -121,90 +88,69 @@ export function SystemAdminPortal({
                     </td>
                   </tr>
                 ) : (
-                  state.organizations.map((org) => {
-                    const activeWallet = state.wallets.find(
-                      (w) => w.organizationId === org.id && w.status === "AUTHORIZED",
-                    );
-                    return (
-                      <tr key={org.id}>
-                        <td>
-                          <code className="code-strong">{org.code}</code>
-                        </td>
-                        <td>
-                          <strong>{org.displayName}</strong>
-                          <div className="cell-sub">
-                            {org.legalName} · Hồ sơ: {org.verificationRef}
-                          </div>
-                        </td>
-                        <td>
-                          {activeWallet ? (
-                            <>
-                              <code>{shortHash(activeWallet.address, 10, 8)}</code>
-                              <div className="cell-sub">Chain ID {activeWallet.chainId}</div>
-                            </>
-                          ) : (
-                            <span className="cell-sub">Chưa cấp phép ví AUTHORIZED</span>
+                  state.organizations.map((org) => (
+                    <tr key={org.id}>
+                      <td>
+                        <code className="code-strong">{org.code}</code>
+                      </td>
+                      <td>
+                        <strong>{org.displayName}</strong>
+                        <div className="cell-sub">
+                          {org.legalName} · Hồ sơ: {org.verificationRef ?? "Chưa cập nhật"}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="cell-sub">
+                          Cấu hình ở giai đoạn on-chain (T-004/T-005)
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`status-pill ${
+                            org.status === "ACTIVE"
+                              ? "tone-valid"
+                              : org.status === "PENDING"
+                                ? "tone-warn"
+                                : "tone-danger"
+                          }`}
+                        >
+                          {organizationStatusLabels[org.status]}
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <div className="table-actions">
+                          {org.status !== "ACTIVE" && (
+                            <button
+                              type="button"
+                              className="btn-secondary btn-xs"
+                              onClick={() =>
+                                void runAction(
+                                  () => updateIssuerStatus(org.id, "ACTIVE"),
+                                  `Đã kích hoạt tổ chức ${org.code}.`,
+                                )
+                              }
+                            >
+                              Kích hoạt (ACTIVE)
+                            </button>
                           )}
-                        </td>
-                        <td>
-                          <span
-                            className={`status-pill ${
-                              org.status === "ACTIVE"
-                                ? "tone-valid"
-                                : org.status === "PENDING"
-                                  ? "tone-warn"
-                                  : "tone-danger"
-                            }`}
-                          >
-                            {organizationStatusLabels[org.status]}
-                          </span>
-                        </td>
-                        <td className="text-right">
-                          <div className="table-actions">
-                            {org.status !== "ACTIVE" && (
-                              <button
-                                type="button"
-                                className="btn-secondary btn-xs"
-                                onClick={() => {
-                                  const res = updateOrganizationStatus(state, {
-                                    organizationId: org.id,
-                                    nextStatus: "ACTIVE",
-                                  });
-                                  if (!res.error) {
-                                    onStateChange(res.state);
-                                    onNotify("success", `Đã kích hoạt tổ chức ${org.code}.`);
-                                  }
-                                }}
-                              >
-                                Kích hoạt (ACTIVE)
-                              </button>
-                            )}
-                            {org.status === "ACTIVE" && (
-                              <button
-                                type="button"
-                                className="btn-danger-outline btn-xs"
-                                onClick={() => {
-                                  const res = updateOrganizationStatus(state, {
-                                    organizationId: org.id,
-                                    nextStatus: "SUSPENDED",
-                                  });
-                                  if (!res.error) {
-                                    onStateChange(res.state);
-                                    onNotify(
-                                      "warning",
-                                      `Đã tạm ngưng quyền phát hành của ${org.code}.`,
-                                    );
-                                  }
-                                }}
-                              >
-                                Tạm ngưng
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
+                          {org.status === "ACTIVE" && (
+                            <button
+                              type="button"
+                              className="btn-danger-outline btn-xs"
+                              onClick={() =>
+                                void runAction(
+                                  () => updateIssuerStatus(org.id, "SUSPENDED"),
+                                  `Đã tạm ngưng quyền phát hành của ${org.code}.`,
+                                )
+                              }
+                            >
+                              Tạm ngưng
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
@@ -212,7 +158,7 @@ export function SystemAdminPortal({
         </div>
 
         <div className="admin-forms-col">
-          <form className="panel-card" onSubmit={handleRegisterOrg}>
+          <form className="panel-card" onSubmit={(event) => void handleRegisterOrg(event)}>
             <span className="eyebrow">ĐĂNG KÝ TỔ CHỨC MỚI</span>
             <h3>Tiếp nhận Đơn vị Đào tạo</h3>
 
@@ -222,7 +168,7 @@ export function SystemAdminPortal({
                 <input
                   value={orgCode}
                   onChange={(event) => setOrgCode(event.target.value)}
-                  placeholder="Nhập mã đơn vị..."
+                  placeholder="VD: VNU-UET..."
                   required
                 />
               </label>
@@ -231,8 +177,7 @@ export function SystemAdminPortal({
                 <input
                   value={orgVerificationRef}
                   onChange={(event) => setOrgVerificationRef(event.target.value)}
-                  placeholder="Nhập mã hồ sơ pháp lý..."
-                  required
+                  placeholder="Mã hồ sơ (tùy chọn)..."
                 />
               </label>
             </div>
@@ -262,47 +207,15 @@ export function SystemAdminPortal({
             </button>
           </form>
 
-          <form className="panel-card" onSubmit={handleAuthorizeWallet}>
-            <span className="eyebrow">ỦY QUYỀN ĐỊA CHỈ VÍ KÝ SỐ (1 VÍ ACTIVE / TỔ CHỨC)</span>
-            <h3>Cấp phép Ví EVM trên Smart Contract</h3>
-
-            <label className="form-field">
-              <span>Chọn tổ chức đào tạo</span>
-              <select
-                value={walletOrgId || state.organizations[0]?.id || ""}
-                onChange={(event) => setWalletOrgId(event.target.value)}
-                disabled={state.organizations.length === 0}
-              >
-                {state.organizations.length === 0 ? (
-                  <option value="">Chưa có tổ chức đào tạo</option>
-                ) : (
-                  state.organizations.map((org) => (
-                    <option key={org.id} value={org.id}>
-                      {org.code} — {org.displayName}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-
-            <label className="form-field">
-              <span>Địa chỉ ví EVM (0x + 40 ký tự hex)</span>
-              <input
-                value={walletAddress}
-                onChange={(event) => setWalletAddress(event.target.value)}
-                placeholder="0x..."
-                required
-              />
-            </label>
-
-            <button
-              type="submit"
-              className="btn-primary full-width"
-              disabled={state.organizations.length === 0}
-            >
-              Ủy quyền Địa chỉ Ví EVM
-            </button>
-          </form>
+          <div className="panel-card">
+            <span className="eyebrow">ỦY QUYỀN ĐỊA CHỈ VÍ KÝ SỐ</span>
+            <h3>Chờ tích hợp giai đoạn On-chain</h3>
+            <p className="panel-desc">
+              Backend hiện đang vận hành ở chế độ <code>ISSUANCE_MODE=offchain</code> (T-023). Chức
+              năng cấp phép và thu hồi địa chỉ ví EVM của đơn vị đào tạo sẽ được kích hoạt ở giai
+              đoạn tích hợp Smart Contract (<code>T-004</code> / <code>T-005</code>).
+            </p>
+          </div>
         </div>
       </div>
     </div>

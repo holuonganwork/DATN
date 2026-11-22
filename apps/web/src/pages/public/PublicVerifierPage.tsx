@@ -2,7 +2,6 @@ import type { ChangeEvent, FormEvent } from "react";
 import {
   verifyMeta,
   type AppState,
-  type Credential,
   type CredentialPackage,
   type VerificationReport,
   type VerifierMode,
@@ -22,8 +21,8 @@ interface PublicVerifierViewProps {
   uploadedFileName: string | null;
   uploadedFileHash: string | undefined;
   verificationReport: VerificationReport | null;
-  onSelectCredential: (credential: Credential) => void;
   onOpenDetail: (credentialId: string) => void;
+  onCopyVerifyLink: (code: string) => void;
   onInspectorTextChange: (text: string) => void;
   onJsonFileUpload: (event: ChangeEvent<HTMLInputElement>) => void;
   onAttachmentFileUpload: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -43,8 +42,8 @@ export function PublicVerifierView({
   uploadedFileName,
   uploadedFileHash,
   verificationReport,
-  onSelectCredential,
   onOpenDetail,
+  onCopyVerifyLink,
   onInspectorTextChange,
   onJsonFileUpload,
   onAttachmentFileUpload,
@@ -52,7 +51,13 @@ export function PublicVerifierView({
 }: PublicVerifierViewProps) {
   const verdict = verificationReport ? verifyMeta[verificationReport.result] : null;
   const matchedCred = verificationReport?.credential;
-  const issuerOrg = state.organizations.find((o) => o.id === activePackage?.payload.issuerId);
+  const issuerName =
+    matchedCred?.organization.displayName ??
+    state.organizations.find((o) => o.id === activePackage?.payload.issuerId)?.displayName ??
+    activePackage?.payload.issuerId;
+  const canOpenDetail = Boolean(
+    matchedCred && state.credentials.some((c) => c.id === matchedCred.id),
+  );
 
   function handleSearchForm(event: FormEvent) {
     event.preventDefault();
@@ -64,7 +69,7 @@ export function PublicVerifierView({
       <div className="page-title-bar">
         <div>
           <span className="eyebrow">CỔNG XÁC THỰC ĐỘC LẬP (UC-09)</span>
-          <h1>Kiểm định Mật mã & Trạng thái Chứng chỉ On-chain</h1>
+          <h1>Kiểm định Mật mã &amp; Trạng thái Chứng chỉ qua Backend API</h1>
         </div>
         <div className="segmented-tabs">
           <button
@@ -84,7 +89,7 @@ export function PublicVerifierView({
               onVerifierModeChange("inspector");
             }}
           >
-            2. Payload & File Inspector
+            2. Payload &amp; File Inspector
           </button>
         </div>
       </div>
@@ -119,9 +124,8 @@ export function PublicVerifierView({
                   <span className="eyebrow">PHƯƠNG THỨC 2: GÓI CHỨNG CHỈ (.JSON)</span>
                   <h3>Tải file Credential Package</h3>
                   <p>
-                    Đối chiếu trực tiếp từ file <code>.json</code> chứa{" "}
-                    <code>payload + anchor + proof</code> mà không cần phụ thuộc cơ sở dữ liệu nội
-                    bộ.
+                    Gửi trực tiếp file <code>.json</code> chứa <code>payload + anchor + proof</code>{" "}
+                    tới <code>POST /v1/verifications</code> để đối chiếu mật mã.
                   </p>
                   <label className="file-upload-btn">
                     <input type="file" accept=".json,application/json" onChange={onJsonFileUpload} />
@@ -130,11 +134,11 @@ export function PublicVerifierView({
                 </div>
 
                 <div className="upload-box">
-                  <span className="eyebrow">PHƯƠNG THỨC 3: KIỂM ĐỊNH FILE PDF ĐÍNH KÈM</span>
-                  <h3>Đối chiếu mã băm SHA-256 của file PDF</h3>
+                  <span className="eyebrow">PHƯƠNG THỨC 3: TÍNH BĂM FILE PDF (HIỂN THỊ)</span>
+                  <h3>Tính mã băm SHA-256 của file PDF</h3>
                   <p>
-                    Tính hàm băm SHA-256 trực tiếp trên trình duyệt và so khớp với trường{" "}
-                    <code>payload.pdfSha256</code> trong gói chứng chỉ.
+                    Tính hàm băm SHA-256 trên trình duyệt để tham chiếu thủ công. Ở chế độ off-chain,
+                    bước <code>pdf_sha256</code> trên Backend trả trạng thái <code>SKIPPED</code>.
                   </p>
                   <div className="button-row">
                     <label className="file-upload-btn">
@@ -161,13 +165,13 @@ export function PublicVerifierView({
               <div className="panel-head">
                 <div>
                   <span className="eyebrow">TRÌNH KIỂM TRA CẤU TRÚC GÓI CHỨNG CHỈ</span>
-                  <h2>Payload & File Inspector (JSON Canonicalization)</h2>
+                  <h2>Payload &amp; File Inspector (Backend Verification)</h2>
                 </div>
                 {matchedCred && (
                   <button
                     type="button"
                     className="btn-secondary btn-xs"
-                    onClick={() => onSelectCredential(matchedCred)}
+                    onClick={() => onRunCodeSearch(matchedCred.code)}
                   >
                     Tải lại gói gốc từ sổ
                   </button>
@@ -175,9 +179,9 @@ export function PublicVerifierView({
               </div>
 
               <p className="panel-desc">
-                Dán nội dung tệp <code>CredentialPackage (.json)</code> vào khung bên dưới để kiểm
-                tra trực tiếp cấu trúc <code>payload</code>, <code>anchor</code> và{" "}
-                <code>proof</code> theo chuẩn RFC 8785.
+                Dán nội dung tệp <code>CredentialPackage (.json)</code> vào khung bên dưới để gửi
+                lên <code>POST /v1/verifications</code> kiểm tra trực tiếp <code>payload</code>,{" "}
+                <code>anchor</code> và <code>proof</code> theo chuẩn RFC 8785.
               </p>
 
               <textarea
@@ -202,7 +206,7 @@ export function PublicVerifierView({
               <p className="panel-desc">
                 Vui lòng nhập mã định danh chứng chỉ ở khung bên trái và nhấn{" "}
                 <strong>Xác thực ngay</strong>, hoặc tải lên tệp gói chứng chỉ <code>.json</code>{" "}
-                để hệ thống thực hiện đối chiếu mật mã 7 bước.
+                để Backend thực hiện đối chiếu mật mã.
               </p>
             </div>
           ) : (
@@ -224,20 +228,16 @@ export function PublicVerifierView({
                   </div>
                 )}
 
-                {matchedCred?.status === "SUPERSEDED" && matchedCred.reissuedToId && (
+                {matchedCred?.status === "SUPERSEDED" && matchedCred.reissuedToCode && (
                   <div className="lineage-alert warn">
                     <span>
-                      Chứng chỉ này đã được thay thế bởi bản cấp lại mới hơn trên sổ đăng ký.
+                      Chứng chỉ này đã được thay thế bởi bản cấp lại{" "}
+                      <code>{matchedCred.reissuedToCode}</code>.
                     </span>
                     <button
                       type="button"
                       className="btn-secondary btn-xs"
-                      onClick={() => {
-                        const replacement = state.credentials.find(
-                          (item) => item.id === matchedCred.reissuedToId,
-                        );
-                        if (replacement) onSelectCredential(replacement);
-                      }}
+                      onClick={() => onRunCodeSearch(matchedCred.reissuedToCode ?? "")}
                     >
                       Xem bản thay thế mới →
                     </button>
@@ -266,13 +266,22 @@ export function PublicVerifierView({
                       <h3>{activePackage.payload.holder}</h3>
                     </div>
                     <div className="button-row">
-                      {matchedCred && (
+                      {canOpenDetail && matchedCred && (
                         <button
                           type="button"
                           className="btn-secondary btn-xs"
                           onClick={() => onOpenDetail(matchedCred.id)}
                         >
-                          Xem Phôi & Mã QR
+                          Xem Phôi &amp; Mã QR
+                        </button>
+                      )}
+                      {matchedCred && (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-xs"
+                          onClick={() => onCopyVerifyLink(matchedCred.code)}
+                        >
+                          Sao chép link
                         </button>
                       )}
                       <button
@@ -297,10 +306,10 @@ export function PublicVerifierView({
                     </div>
                     <div>
                       <span>Đơn vị cấp</span>
-                      <strong>{issuerOrg?.displayName ?? activePackage.payload.issuerId}</strong>
+                      <strong>{issuerName}</strong>
                     </div>
                     <div>
-                      <span>Kết quả & Ngày cấp</span>
+                      <span>Kết quả &amp; Ngày cấp</span>
                       <strong>
                         {activePackage.payload.result} ·{" "}
                         {formatDateTime(activePackage.payload.issuedAt)}
@@ -327,19 +336,22 @@ export function PublicVerifierView({
                 ) : (
                   <div className="verify-step-list">
                     {verificationReport.checks.map((step, index) => {
-                      const passed = step.status === "PASS";
+                      const statusClass =
+                        step.status === "PASS"
+                          ? "pass"
+                          : step.status === "SKIPPED"
+                            ? "skip"
+                            : "fail";
                       return (
                         <div
-                          key={step.key}
-                          className={`verify-step-item ${passed ? "pass" : "fail"}`}
+                          key={step.key || step.name || String(index)}
+                          className={`verify-step-item ${statusClass}`}
                         >
                           <div className="step-num">{index + 1}</div>
                           <div className="step-body">
                             <div className="step-title-row">
                               <strong>{step.label}</strong>
-                              <span className={passed ? "step-tag pass" : "step-tag fail"}>
-                                {step.status}
-                              </span>
+                              <span className={`step-tag ${statusClass}`}>{step.status}</span>
                             </div>
                             <p>{step.detail}</p>
                           </div>

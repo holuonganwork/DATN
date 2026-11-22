@@ -1,22 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { createCourse, createLearner, type AppState, type NoticeBanner } from "../../domain";
+import type { AppState, RunAction } from "../../domain";
+import { createCourse, createLearner } from "../../services";
 
 interface IssuerCatalogTabProps {
-  state: AppState;
   selectedOrg: AppState["organizations"][number];
   orgCourses: AppState["courses"];
   orgLearners: AppState["learners"];
-  onStateChange: (next: AppState) => void;
-  onNotify: (tone: NoticeBanner["tone"], message: string) => void;
+  runAction: RunAction;
 }
 
 export function IssuerCatalogTab({
-  state,
   selectedOrg,
   orgCourses,
   orgLearners,
-  onStateChange,
-  onNotify,
+  runAction,
 }: IssuerCatalogTabProps) {
   const [courseCode, setCourseCode] = useState<string>("");
   const [courseTitle, setCourseTitle] = useState<string>("");
@@ -28,46 +25,44 @@ export function IssuerCatalogTab({
   const [learnerName, setLearnerName] = useState<string>("");
   const [learnerCohort, setLearnerCohort] = useState<string>("");
 
-  function handleCreateCourse(event: FormEvent) {
+  async function handleCreateCourse(event: FormEvent) {
     event.preventDefault();
-    const res = createCourse(state, {
-      organizationId: selectedOrg.id,
-      code: courseCode,
-      name: courseTitle,
-      version: courseVersion,
-      durationHours: Number(courseHours),
-      gradingRule: courseGradingRule,
-    });
-    if (res.error) {
-      onNotify("danger", res.error);
-      return;
-    }
-    onStateChange(res.state);
+    const created = await runAction(
+      () =>
+        createCourse({
+          organizationId: selectedOrg.id,
+          code: courseCode,
+          name: courseTitle,
+          version: courseVersion,
+          durationHours: Number(courseHours),
+          gradingRule: courseGradingRule,
+        }),
+      "Đã thêm chương trình đào tạo mới.",
+    );
+    if (!created) return;
     setCourseCode("");
     setCourseTitle("");
     setCourseVersion("");
     setCourseHours("");
     setCourseGradingRule("");
-    onNotify("success", "Đã thêm chương trình đào tạo mới.");
   }
 
-  function handleCreateLearner(event: FormEvent) {
+  async function handleCreateLearner(event: FormEvent) {
     event.preventDefault();
-    const res = createLearner(state, {
-      organizationId: selectedOrg.id,
-      subjectRef: learnerCode,
-      displayName: learnerName,
-      cohort: learnerCohort,
-    });
-    if (res.error) {
-      onNotify("danger", res.error);
-      return;
-    }
-    onStateChange(res.state);
+    const created = await runAction(
+      () =>
+        createLearner({
+          organizationId: selectedOrg.id,
+          subjectRef: learnerCode,
+          displayName: learnerName,
+          cohort: learnerCohort,
+        }),
+      (learner) => `Đã thêm học viên ${learner.displayName}.`,
+    );
+    if (!created) return;
     setLearnerCode("");
     setLearnerName("");
     setLearnerCohort("");
-    onNotify("success", `Đã thêm học viên ${res.learner?.displayName}.`);
   }
 
   return (
@@ -80,7 +75,7 @@ export function IssuerCatalogTab({
           </div>
         </div>
 
-        <form className="compact-form" onSubmit={handleCreateCourse}>
+        <form className="compact-form" onSubmit={(event) => void handleCreateCourse(event)}>
           <div className="form-grid-2">
             <label className="form-field">
               <span>Mã khóa học</span>
@@ -96,7 +91,7 @@ export function IssuerCatalogTab({
               <input
                 value={courseVersion}
                 onChange={(event) => setCourseVersion(event.target.value)}
-                placeholder="Nhập phiên bản (VD: v1.0)..."
+                placeholder="Nhập phiên bản (VD: 2026.1)..."
                 required
               />
             </label>
@@ -116,6 +111,7 @@ export function IssuerCatalogTab({
               <input
                 type="number"
                 min={1}
+                max={2000}
                 value={courseHours}
                 onChange={(event) => setCourseHours(event.target.value)}
                 placeholder="Nhập số giờ đào tạo..."
@@ -181,7 +177,7 @@ export function IssuerCatalogTab({
           </div>
         </div>
 
-        <form className="compact-form" onSubmit={handleCreateLearner}>
+        <form className="compact-form" onSubmit={(event) => void handleCreateLearner(event)}>
           <div className="form-grid-2">
             <label className="form-field">
               <span>Mã định danh học viên</span>
@@ -197,8 +193,7 @@ export function IssuerCatalogTab({
               <input
                 value={learnerCohort}
                 onChange={(event) => setLearnerCohort(event.target.value)}
-                placeholder="Nhập khóa/lớp..."
-                required
+                placeholder="Nhập khóa/lớp (tùy chọn)..."
               />
             </label>
           </div>
@@ -242,7 +237,7 @@ export function IssuerCatalogTab({
                   <td>
                     <strong>{learner.displayName}</strong>
                   </td>
-                  <td>{learner.cohort}</td>
+                  <td>{learner.cohort ?? "—"}</td>
                 </tr>
               ))
             )}

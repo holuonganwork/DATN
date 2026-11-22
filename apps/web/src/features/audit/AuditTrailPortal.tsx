@@ -13,8 +13,8 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
     <div className="page-stack">
       <div className="page-title-bar">
         <div>
-          <span className="eyebrow">NHẬT KÝ SỰ KIỆN & ĐỒNG BỘ INDEXER</span>
-          <h1>Nhật ký Kiểm toán Hệ thống & Giao dịch On-chain</h1>
+          <span className="eyebrow">NHẬT KÝ SỰ KIỆN & ĐỐI SOÁT NGHIỆP VỤ</span>
+          <h1>Nhật ký Kiểm toán Hệ thống (Audit Trail)</h1>
         </div>
 
         <div className="filter-bar">
@@ -26,9 +26,9 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
             <option value="BATCH">Lô phát hành (BATCH)</option>
             <option value="CREDENTIAL">Chứng chỉ (CREDENTIAL)</option>
             <option value="ORGANIZATION">Tổ chức đào tạo (ORGANIZATION)</option>
-            <option value="WALLET">Ví EVM (WALLET)</option>
             <option value="COURSE">Khóa đào tạo (COURSE)</option>
             <option value="LEARNER">Học viên (LEARNER)</option>
+            <option value="USER">Tài khoản (USER)</option>
           </select>
         </div>
       </div>
@@ -50,7 +50,7 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
                 <tr>
                   <td colSpan={5}>
                     <div className="empty-state-cell">
-                      <strong>Chưa có sự kiện kiểm toán nào được ghi nhận.</strong>
+                      <strong>Chưa có sự kiện kiểm toán nào được ghi nhận hoặc vai trò hiện tại không có quyền xem.</strong>
                     </div>
                   </td>
                 </tr>
@@ -67,8 +67,10 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
                       <strong>{ev.action}</strong>
                     </td>
                     <td>
-                      <span>{ev.actorName}</span>
-                      <div className="cell-sub">{roleLabels[ev.actorRole]}</div>
+                      <span>{ev.actorName ?? "Hệ thống"}</span>
+                      <div className="cell-sub">
+                        {ev.actorRole ? roleLabels[ev.actorRole] : "Hệ thống"}
+                      </div>
                     </td>
                     <td>
                       <span>{ev.detail}</span>

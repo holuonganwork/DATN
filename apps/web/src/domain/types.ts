@@ -1,5 +1,4 @@
 export type OrganizationStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REVOKED";
-export type WalletStatus = "AUTHORIZED" | "REVOKED";
 export type UserRole = "SYSTEM_ADMIN" | "ISSUER_OPERATOR" | "ISSUER_APPROVER" | "AUDITOR";
 export type CourseStatus = "ACTIVE" | "ARCHIVED";
 
@@ -24,9 +23,8 @@ export type VerifyResult =
   | "INDETERMINATE"
   | "NOT_FOUND";
 
-export type CheckStatus = "PASS" | "FAIL" | "UNAVAILABLE";
+export type CheckStatus = "PASS" | "FAIL" | "UNAVAILABLE" | "SKIPPED";
 
-export type SurfaceMode = "public" | "auth-gate" | "console";
 export type PublicPage = "home" | "verifier" | "directory" | "standards";
 export type ConsolePage = "overview" | "batches" | "credentials" | "catalog" | "admin" | "events";
 export type VerifierMode = "lookup" | "inspector";
@@ -46,25 +44,31 @@ export interface TrustedChain {
   explorerLabel: string;
 }
 
+export interface SessionOrganization {
+  id: string;
+  code: string;
+  displayName: string;
+  status: OrganizationStatus;
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  organizationId: string | null;
+  organization: SessionOrganization | null;
+}
+
 export interface Organization {
   id: string;
   code: string;
   legalName: string;
   displayName: string;
-  verificationRef: string;
+  verificationRef: string | null;
   status: OrganizationStatus;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface IssuerWallet {
-  id: string;
-  organizationId: string;
-  chainId: number;
-  address: string;
-  status: WalletStatus;
-  authorizedAt: string;
-  revokedAt: string | null;
 }
 
 export interface Course {
@@ -75,8 +79,10 @@ export interface Course {
   version: string;
   durationHours: number;
   gradingRule: string;
+  description: string | null;
   status: CourseStatus;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface Learner {
@@ -84,8 +90,10 @@ export interface Learner {
   organizationId: string;
   subjectRef: string;
   displayName: string;
-  cohort: string;
+  cohort: string | null;
+  contactRef: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface CredentialPayload {
@@ -98,7 +106,7 @@ export interface CredentialPayload {
   issuedAt: string;
   expiresAt: string | null;
   nonce: string;
-  pdfSha256: string;
+  pdfSha256: string | null;
 }
 
 export interface CredentialAnchor {
@@ -124,18 +132,20 @@ export interface BatchEntry {
   id: string;
   batchId: string;
   learnerId: string;
+  credentialId: string;
   subjectRef: string;
   holderName: string;
+  courseName: string;
   result: string;
   issuedAt: string;
   expiresAt: string | null;
   nonce: string;
-  pdfFileName: string;
-  pdfSha256: string;
+  pdfFileName: string | null;
+  pdfSha256: string | null;
   validationStatus: EntryValidationStatus;
   validationErrors: string[];
-  payloadDigest: string;
-  leaf: string;
+  payloadDigest: string | null;
+  leaf: string | null;
   proofPath: string[];
 }
 
@@ -148,19 +158,24 @@ export interface Batch {
   status: BatchStatus;
   chainId: number;
   registryAddress: string;
-  merkleRoot: string;
-  inputDigest: string;
-  idempotencyKey: string;
-  txHash?: string;
-  blockNumber?: number;
-  createdBy: string;
-  approvedBy?: string;
-  frozenAt?: string;
-  confirmedAt?: string;
-  failureReason?: string;
+  merkleRoot: string | null;
+  inputDigest: string | null;
+  entryCount: number;
+  issuanceRef: string | null;
+  failureCode: string | null;
+  createdById: string;
+  approvedById: string | null;
+  frozenAt: string | null;
+  confirmedAt: string | null;
+  reissueOfCredentialId: string | null;
   createdAt: string;
+  updatedAt: string;
   entries: BatchEntry[];
 }
+
+export type BatchSummary = Omit<Batch, "entries"> & {
+  entries?: BatchEntry[];
+};
 
 export interface Credential {
   id: string;
@@ -178,80 +193,98 @@ export interface Credential {
   issuedAt: string;
   expiresAt: string | null;
   nonce: string;
-  pdfFileName: string;
-  pdfSha256: string;
+  pdfFileName: string | null;
+  pdfSha256: string | null;
   payloadDigest: string;
   leaf: string;
   proofPath: string[];
   merkleRoot: string;
   chainId: number;
   registryAddress: string;
-  txHash?: string;
+  issuanceRef: string | null;
   status: CredentialStatus;
-  revokedAt?: string;
-  revokedReason?: string;
-  revocationTxHash?: string;
-  reissuedFromId?: string;
-  reissuedToId?: string;
-}
-
-export interface PublishIntent {
-  batchId: string;
-  chainId: number;
-  registryAddress: string;
-  issuerId: string;
-  walletAddress: string;
-  merkleRoot: string;
-  entryCount: number;
-  calldata: string;
-  idempotencyKey: string;
-  status: "AWAITING_SIGNATURE";
+  revokedAt: string | null;
+  revokedReason: string | null;
+  reissuedFromId: string | null;
+  reissuedToId: string | null;
 }
 
 export interface AuditEvent {
-  id: number;
+  id: string;
   action: string;
-  actorRole: UserRole;
-  actorName: string;
+  actorRole: UserRole | null;
+  actorName: string | null;
   organizationId: string | null;
-  aggregateType: "ORGANIZATION" | "WALLET" | "COURSE" | "LEARNER" | "BATCH" | "CREDENTIAL" | "SYSTEM";
+  aggregateType: string;
   aggregateId: string;
   correlationId: string;
   detail: string;
+  metadataRedacted: Record<string, unknown>;
   time: string;
 }
 
 export interface VerificationCheck {
+  name?: string;
   key: string;
   label: string;
   status: CheckStatus;
   detail: string;
 }
 
-export interface VerificationReport {
+export interface PublicCredentialSummary {
+  id: string;
+  code: string;
+  holder: string;
+  courseName: string;
+  courseCode: string;
+  result: string;
+  issuedAt: string;
+  expiresAt: string | null;
+  status: CredentialStatus;
+  revokedAt: string | null;
+  revokedReason: string | null;
+  reissuedFromId: string | null;
+  reissuedToCode: string | null;
+  organization: {
+    id: string;
+    code: string;
+    displayName: string;
+  };
+}
+
+export interface VerificationReportResponse {
   result: VerifyResult;
-  credential?: Credential;
-  inspectedPackage?: CredentialPackage;
   checks: VerificationCheck[];
+  credentialId: string | null;
+  credentialCode: string | null;
+  issuerId: string | null;
+  batchId: string | null;
   verifiedAt: string;
 }
 
-export interface VerifyOptions {
-  rpcAvailable?: boolean;
-  uploadedPdfSha256?: string;
-  referenceDateIso?: string;
+export interface PublicVerification {
+  credential: PublicCredentialSummary;
+  package: CredentialPackage;
+  verification: VerificationReportResponse;
+}
+
+export interface VerificationReport {
+  result: VerifyResult;
+  checks: VerificationCheck[];
+  verifiedAt: string;
+  credential?: PublicCredentialSummary;
 }
 
 export interface AppState {
-  activeOrganizationId: string;
-  activeRole: UserRole;
-  selectedChainId: number;
-  rpcOnline: boolean;
   organizations: Organization[];
-  wallets: IssuerWallet[];
   courses: Course[];
   learners: Learner[];
   batches: Batch[];
   credentials: Credential[];
   events: AuditEvent[];
 }
+
+export type RunAction = <T>(
+  action: () => Promise<T>,
+  successMessage: string | ((result: T) => string),
+) => Promise<T | null>;

@@ -42,10 +42,16 @@ const requiredFiles = [
   "package.json",
   "tsconfig.json",
   "vite.config.ts",
+  "src/vite-env.d.ts",
   "src/main.tsx",
   "src/App.tsx",
   "src/domain/index.ts",
+  "src/domain/routes.ts",
   "src/services/index.ts",
+  "src/services/apiClient.ts",
+  "src/services/api.ts",
+  "src/services/demoAccounts.ts",
+  "src/services/shareLink.ts",
   "src/styles/index.css",
   "README.md",
 ];
@@ -56,9 +62,14 @@ for (const file of requiredFiles) {
   }
 }
 
-for (const legacyFile of ["src/domain.ts", "src/storage.ts", "src/styles.css"]) {
+for (const legacyFile of [
+  "src/domain.ts",
+  "src/storage.ts",
+  "src/styles.css",
+  "src/services/workspaceStorage.ts",
+]) {
   if (fs.existsSync(path.join(webRoot, legacyFile))) {
-    throw new Error(`Legacy monolith file must be removed after modular refactor: ${legacyFile}`);
+    throw new Error(`Legacy local/monolith file must be removed: ${legacyFile}`);
   }
 }
 
@@ -87,6 +98,9 @@ if (!indexHtmlSource.includes("/logo.svg") || indexHtmlSource.includes("/logo.pn
 const packageJson = JSON.parse(fs.readFileSync(path.join(webRoot, "package.json"), "utf8"));
 if (packageJson.scripts?.dev !== "vite" || !packageJson.scripts?.build?.includes("vite build")) {
   throw new Error("Web package must expose Vite dev/build scripts");
+}
+if (!packageJson.dependencies?.["react-router-dom"]) {
+  throw new Error("Web package must depend on react-router-dom for multi-level URL routing");
 }
 
 const runtimeFiles = collectFilesByExt(path.join(webRoot, "src"), new Set([".ts", ".tsx"]));
@@ -122,22 +136,30 @@ const requiredMarkers = [
   "SystemAdminPortal",
   "AuditTrailPortal",
   "CONFIRMED",
-  "verifyCredential",
-  "verifyCredentialPackage",
-  "revokeCredential",
-  "reissueCredential",
-  "authorizeOrganizationWallet",
-  "buildMerkleTree",
   "toast-popup-viewport",
   "toast-popup-card",
-  "STORAGE_KEY",
-  "certchain.product.state.v2",
+  "apiRequest",
+  "/auth/login",
+  "/public/credentials/",
+  "/verifications",
+  "Idempotency-Key",
+  "VITE_API_BASE_URL",
+  "BrowserRouter",
+  "/verify/:code",
+  "/console/batches",
+  "/console/audit",
+  "/login",
+  "buildVerifyUrl",
 ];
 
 for (const marker of requiredMarkers) {
   if (!source.includes(marker)) {
     throw new Error(`Missing product behavior marker: ${marker}`);
   }
+}
+
+if (runtimeSource.includes("localStorage")) {
+  throw new Error("Business state must come from apps/api, not localStorage");
 }
 
 const requiredThemeTokens = [
@@ -202,5 +224,5 @@ if (runtimeSource.includes("/logo.png")) {
 }
 
 process.stdout.write(
-  `Web product structure valid: ${requiredFiles.length} anchors, ${runtimeFiles.length} TS/TSX files, ${cssFiles.length} CSS files, DESIGN.md + logo.svg verified, zero mock/seed/fallback data confirmed, and 3-mode architecture present.\n`,
+  `Web product structure valid: ${requiredFiles.length} anchors, ${runtimeFiles.length} TS/TSX files, ${cssFiles.length} CSS files, DESIGN.md + logo.svg + API integration + multi-level URL routing verified.\n`,
 );
