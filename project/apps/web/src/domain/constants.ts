@@ -47,7 +47,7 @@ export const consolePageLabels: Record<ConsolePage, string> = {
   batches: "Lô phát hành (Batches)",
   credentials: "Sổ Chứng chỉ (Credentials)",
   catalog: "Khóa học & Học viên",
-  admin: "Tổ chức & Ví EVM (Admin)",
+  admin: "Quản trị Tổ chức (Admin)",
   events: "Nhật ký Kiểm toán (Audit Trail)",
 };
 
@@ -57,7 +57,7 @@ export const batchStatusLabels: Record<BatchStatus, string> = {
   APPROVED: "Đã duyệt",
   FROZEN: "Đã đóng băng",
   PENDING_CHAIN: "Chờ xác nhận chuỗi",
-  CONFIRMED: "Đã neo On-chain",
+  CONFIRMED: "Đã xác nhận phát hành",
   FAILED: "Lỗi giao dịch",
 };
 

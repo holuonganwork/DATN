@@ -1,26 +1,23 @@
-import {
-  buildCredentialPackage,
-  credentialStatusLabels,
-  type AppState,
-  type Credential,
-} from "../../domain";
-import { downloadCredentialPackageJson, formatDateTime, shortHash } from "../../services";
+import { credentialStatusLabels, verifyCodeRoute, type Credential } from "../../domain";
+import { formatDateTime, shortHash } from "../../services";
 import { BrandLogo } from "../ui/BrandLogo";
 
 interface CredentialDetailModalProps {
   credential: Credential;
-  state: AppState;
   organizationName: string;
   onClose: () => void;
   onSendToVerify: (credential: Credential) => void;
+  onDownloadPackage: (credential: Credential) => void;
+  onCopyVerifyLink: (code: string) => void;
 }
 
 export function CredentialDetailModal({
   credential,
-  state,
   organizationName,
   onClose,
   onSendToVerify,
+  onDownloadPackage,
+  onCopyVerifyLink,
 }: CredentialDetailModalProps) {
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
@@ -93,7 +90,7 @@ export function CredentialDetailModal({
 
             <div className="cert-qr-box">
               <code>{credential.code}</code>
-              <small>Mã định danh tra cứu tại Cổng Xác thực</small>
+              <small>Link xác thực: {verifyCodeRoute(credential.code)}</small>
             </div>
           </div>
 
@@ -103,12 +100,12 @@ export function CredentialDetailModal({
               <code>{credential.payloadDigest}</code>
             </div>
             <div>
-              <span>Merkle Root On-chain</span>
+              <span>Merkle Root</span>
               <code>{credential.merkleRoot}</code>
             </div>
             <div>
-              <span>Giao dịch EVM (TxHash)</span>
-              <code>{shortHash(credential.txHash, 14, 10)}</code>
+              <span>Mã tham chiếu phát hành (off-chain)</span>
+              <code>{shortHash(credential.issuanceRef, 14, 10)}</code>
             </div>
           </div>
         </div>
@@ -117,10 +114,14 @@ export function CredentialDetailModal({
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => {
-              const pkg = buildCredentialPackage(state, credential.id);
-              if (pkg) downloadCredentialPackageJson(credential.code, pkg);
-            }}
+            onClick={() => onCopyVerifyLink(credential.code)}
+          >
+            Sao chép link xác thực
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onDownloadPackage(credential)}
           >
             Tải gói Chứng chỉ (.json)
           </button>

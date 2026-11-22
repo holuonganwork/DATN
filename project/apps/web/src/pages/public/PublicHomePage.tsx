@@ -1,13 +1,12 @@
 import type { FormEvent } from "react";
 import { BrandLogo } from "../../components/ui/BrandLogo";
 import {
-  buildCredentialPackage,
   credentialStatusLabels,
   type AppState,
   type Credential,
   type PublicPage,
 } from "../../domain";
-import { downloadCredentialPackageJson, shortHash } from "../../services";
+import { shortHash } from "../../services";
 
 interface PublicHomeViewProps {
   state: AppState;
@@ -16,6 +15,7 @@ interface PublicHomeViewProps {
   onQuickVerify: (code: string) => void;
   onSelectCredential: (cred: Credential) => void;
   onOpenDetail: (credId: string) => void;
+  onDownloadPackage: (cred: Credential) => void;
   onNavigatePublic: (page: PublicPage) => void;
   onOpenAuthGate: () => void;
 }
@@ -27,6 +27,7 @@ export function PublicHomeView({
   onQuickVerify,
   onSelectCredential,
   onOpenDetail,
+  onDownloadPackage,
   onNavigatePublic,
   onOpenAuthGate,
 }: PublicHomeViewProps) {
@@ -50,18 +51,18 @@ export function PublicHomeView({
         <div className="hero-main-col">
           <div className="hero-badge-row">
             <span className="hero-protocol-pill">ACADEMIC AZURE DESIGN · CERTCHAIN</span>
-            <span className="hero-chain-pill">EVM REGISTRY · RFC 8785 JCS</span>
+            <span className="hero-chain-pill">OFF-CHAIN API · RFC 8785 JCS</span>
           </div>
 
           <h1 className="hero-title">
-            Xác thực Chứng chỉ Đào tạo tức thì bằng Bằng chứng Mật mã & Blockchain.
+            Xác thực Chứng chỉ Đào tạo tức thì bằng Bằng chứng Mật mã &amp; Blockchain.
           </h1>
 
           <p className="hero-description">
             Cổng tra cứu công khai cho nhà tuyển dụng và học viên. Toàn bộ hồ sơ được chuẩn hóa{" "}
             <strong>JSON Canonicalization (RFC 8785)</strong>, gom lô bằng cây{" "}
-            <strong>Merkle SHA-256</strong> và neo bất biến lên hợp đồng thông minh mà không tiết lộ
-            dữ liệu nhạy cảm lên chuỗi công khai.
+            <strong>Merkle Keccak-256</strong> và đối chiếu trực tiếp qua Backend API trước khi neo
+            lên hợp đồng thông minh.
           </p>
 
           <form className="hero-verify-bar" onSubmit={handleHeroSubmit}>
@@ -91,7 +92,7 @@ export function PublicHomeView({
                   <h3>Cryptographic Anchor</h3>
                 </div>
               </div>
-              <span className="status-pill tone-valid">VERIFIED ON-CHAIN</span>
+              <span className="status-pill tone-valid">VERIFIED API</span>
             </div>
 
             <div className="arch-layer-stack">
@@ -99,7 +100,7 @@ export function PublicHomeView({
                 <span className="layer-index">L1</span>
                 <div>
                   <strong>Off-Chain Canonical Payload (JCS RFC 8785)</strong>
-                  <p>Bảo vệ thông tin cá nhân ngoài chuỗi, tạo mã băm SHA-256 định danh duy nhất.</p>
+                  <p>Bảo vệ thông tin cá nhân ngoài chuỗi, tạo mã băm định danh duy nhất.</p>
                 </div>
               </div>
               <div className="arch-layer-item">
@@ -107,18 +108,18 @@ export function PublicHomeView({
                 <div>
                   <strong>Domain-Separated Merkle Tree</strong>
                   <p>
-                    Gom hàng nghìn chứng chỉ vào một <code>merkleRoot</code> duy nhất, tiết kiệm
-                    chi phí giao dịch trên chuỗi.
+                    Gom hàng nghìn chứng chỉ vào một <code>merkleRoot</code> duy nhất, tiết kiệm chi
+                    phí giao dịch trên chuỗi.
                   </p>
                 </div>
               </div>
               <div className="arch-layer-item">
                 <span className="layer-index">L3</span>
                 <div>
-                  <strong>EVM Smart Contract Registry</strong>
+                  <strong>Off-Chain Registry &amp; EVM Adapter</strong>
                   <p>
-                    Kiểm soát ủy quyền ví đơn vị đào tạo, neo gốc Merkle và tra cứu thu hồi thời
-                    gian thực.
+                    Phát hành, lưu vết kiểm toán trong PostgreSQL và sẵn sàng neo gốc Merkle lên EVM
+                    Registry.
                   </p>
                 </div>
               </div>
@@ -145,13 +146,13 @@ export function PublicHomeView({
           <span className="kpi-label">ĐƠN VỊ ĐÀO TẠO ĐƯỢC CẤP PHÉP</span>
           <strong className="kpi-value">{activeOrgsCount}</strong>
           <span className="kpi-foot">
-            Trên tổng số {state.organizations.length} tổ chức đã đăng ký
+            Trên tổng số {state.organizations.length} tổ chức công khai
           </span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">LÔ MERKLE ĐÃ NEO ON-CHAIN</span>
+          <span className="kpi-label">LÔ MERKLE ĐÃ PHÁT HÀNH</span>
           <strong className="kpi-value">{confirmedBatchesCount}</strong>
-          <span className="kpi-foot">Đã xác nhận khối trên hợp đồng thông minh</span>
+          <span className="kpi-foot">Đã xác nhận phát hành (phiên hiện tại)</span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">CHỨNG CHỈ ĐANG HIỆU LỰC</span>
@@ -159,7 +160,7 @@ export function PublicHomeView({
           <span className="kpi-foot">Kèm {revokedCredsCount} chứng chỉ đã thu hồi</span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">SỰ KIỆN KIỂM TOÁN BẤT BIẾN</span>
+          <span className="kpi-label">SỰ KIỆN KIỂM TOÁN</span>
           <strong className="kpi-value">{state.events.length}</strong>
           <span className="kpi-foot">Ghi nhận xuyên suốt từ UC-01 đến UC-09</span>
         </article>
@@ -169,7 +170,7 @@ export function PublicHomeView({
         <div className="section-head">
           <div>
             <span className="eyebrow">QUY TRÌNH XÁC THỰC ĐỘC LẬP</span>
-            <h2>Cách Nhà tuyển dụng & Bên thứ ba kiểm tra chứng chỉ trong 3 bước</h2>
+            <h2>Cách Nhà tuyển dụng &amp; Bên thứ ba kiểm tra chứng chỉ trong 3 bước</h2>
           </div>
           <button
             type="button"
@@ -188,34 +189,32 @@ export function PublicHomeView({
             </div>
             <h3>Nhập mã chứng chỉ hoặc tải gói .json</h3>
             <p>
-              Người kiểm tra nhập mã định danh chứng chỉ hoặc tải lên tệp <code>.json</code> kèm
-              bản <code>.pdf</code> do người sở hữu chứng chỉ cung cấp.
+              Người kiểm tra nhập mã định danh chứng chỉ hoặc tải lên tệp <code>.json</code> do
+              người sở hữu chứng chỉ cung cấp.
             </p>
           </article>
 
           <article className="feature-card">
-            <div className="feature-step-row">
+            <div className="feature-card-top">
               <span className="feature-step">BƯỚC 02</span>
-              <span className="status-pill tone-info">ĐỐI CHIẾU MẬT MÃ TRÌNH DUYỆT</span>
+              <span className="status-pill tone-info">ĐỐI CHIẾU MẬT MÃ BACKEND</span>
             </div>
-            <h3>Tự động băm JCS & kiểm tra nhánh Merkle</h3>
+            <h3>Chuẩn hóa JCS &amp; kiểm tra nhánh Merkle</h3>
             <p>
-              Trình duyệt tự động chuẩn hóa payload theo RFC 8785, tính lại <code>leaf</code> và
-              nhân ngược các nút anh em trong <code>MerkleProof</code> để đối chiếu với{" "}
-              <code>merkleRoot</code>.
+              Backend chuẩn hóa payload theo RFC 8785, tính lại <code>leaf</code> và đối chiếu
+              nhánh chứng minh trong <code>MerkleProof</code> với <code>merkleRoot</code>.
             </p>
           </article>
 
           <article className="feature-card">
             <div className="feature-card-top">
               <span className="feature-step">BƯỚC 03</span>
-              <span className="status-pill tone-valid">XÁC NHẬN ON-CHAIN TỨC THÌ</span>
+              <span className="status-pill tone-valid">TRẠNG THÁI HIỆU LỰC TỨC THÌ</span>
             </div>
-            <h3>Kiểm tra chữ ký ví & trạng thái thu hồi</h3>
+            <h3>Kiểm tra sổ đăng ký &amp; trạng thái thu hồi</h3>
             <p>
-              Đối chiếu gốc Merkle, địa chỉ ví ký của đơn vị đào tạo tại thời điểm phát hành và
-              kiểm tra cờ thu hồi (<code>REVOKED</code> / <code>SUPERSEDED</code>) trực tiếp trên
-              EVM Registry.
+              Đối chiếu trạng thái tổ chức phát hành, thời hạn và cờ thu hồi (<code>REVOKED</code>{" "}
+              / <code>SUPERSEDED</code>) trực tiếp từ cơ sở dữ liệu Backend.
             </p>
           </article>
         </div>
@@ -224,8 +223,8 @@ export function PublicHomeView({
       <section className="section-block">
         <div className="section-head">
           <div>
-            <span className="eyebrow">SỔ ĐĂNG KÝ CÔNG KHAI GẦN ĐÂY</span>
-            <h2>Chứng chỉ Đào tạo mới phát hành trên mạng lưới</h2>
+            <span className="eyebrow">SỔ ĐĂNG KÝ PHIÊN LÀM VIỆC</span>
+            <h2>Chứng chỉ Đào tạo mới phát hành trong hệ thống</h2>
           </div>
           <div className="button-row">
             <button
@@ -240,7 +239,7 @@ export function PublicHomeView({
               className="btn-primary btn-sm"
               onClick={() => onNavigatePublic("verifier")}
             >
-              Tra cứu & Kiểm định File
+              Tra cứu &amp; Kiểm định File
             </button>
           </div>
         </div>
@@ -253,7 +252,7 @@ export function PublicHomeView({
                 <th>Học viên</th>
                 <th>Khóa đào tạo</th>
                 <th>Đơn vị cấp</th>
-                <th>Merkle Root (On-chain)</th>
+                <th>Merkle Root</th>
                 <th>Trạng thái</th>
                 <th className="text-right">Thao tác</th>
               </tr>
@@ -263,10 +262,10 @@ export function PublicHomeView({
                 <tr>
                   <td colSpan={7}>
                     <div className="empty-state-cell">
-                      <strong>Chưa có chứng chỉ nào được phát hành trên sổ đăng ký.</strong>
+                      <strong>Chưa có chứng chỉ trong danh sách phiên hiện tại.</strong>
                       <span>
-                        Dữ liệu sẽ hiển thị tại đây sau khi đơn vị đào tạo đóng băng lô và xác nhận
-                        giao dịch phát hành.
+                        Bạn có thể tra cứu trực tiếp bằng mã chứng chỉ hoặc file JSON tại Cổng Xác
+                        thực, hoặc đăng nhập Cổng Quản lý để xem sổ đơn vị.
                       </span>
                     </div>
                   </td>
@@ -322,15 +321,12 @@ export function PublicHomeView({
                             className="btn-secondary btn-xs"
                             onClick={() => onOpenDetail(cred.id)}
                           >
-                            Xem Phôi & QR
+                            Xem Phôi &amp; QR
                           </button>
                           <button
                             type="button"
                             className="btn-secondary btn-xs"
-                            onClick={() => {
-                              const pkg = buildCredentialPackage(state, cred.id);
-                              if (pkg) downloadCredentialPackageJson(cred.code, pkg);
-                            }}
+                            onClick={() => onDownloadPackage(cred)}
                           >
                             Tải .json
                           </button>

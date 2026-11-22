@@ -22,7 +22,7 @@ export function PublicDirectoryView({
         org.displayName.toLowerCase().includes(q) ||
         org.legalName.toLowerCase().includes(q) ||
         org.code.toLowerCase().includes(q) ||
-        org.verificationRef.toLowerCase().includes(q)
+        (org.verificationRef ?? "").toLowerCase().includes(q)
       );
     });
   }, [state.organizations, searchOrg]);
@@ -32,7 +32,7 @@ export function PublicDirectoryView({
       <div className="page-title-bar">
         <div>
           <span className="eyebrow">DANH BẠ ĐƠN VỊ ĐÀO TẠO CÔNG KHAI</span>
-          <h1>Các Tổ chức Đào tạo & Địa chỉ Ví EVM trong mạng lưới</h1>
+          <h1>Các Tổ chức Đào tạo được cấp phép trong mạng lưới</h1>
         </div>
         <div className="filter-bar">
           <input
@@ -56,9 +56,6 @@ export function PublicDirectoryView({
       ) : (
         <div className="directory-grid">
           {filteredOrgs.map((org) => {
-            const activeWallet = state.wallets.find(
-              (w) => w.organizationId === org.id && w.status === "AUTHORIZED",
-            );
             const orgBatches = state.batches.filter(
               (b) => b.organizationId === org.id && b.status === "CONFIRMED",
             );
@@ -73,7 +70,8 @@ export function PublicDirectoryView({
                     <div>
                       <h2>{org.displayName}</h2>
                       <span className="cell-sub">
-                        Pháp nhân: <strong>{org.legalName}</strong> · Hồ sơ: {org.verificationRef}
+                        Pháp nhân: <strong>{org.legalName}</strong> · Hồ sơ:{" "}
+                        {org.verificationRef ?? "Chưa cập nhật"}
                       </span>
                     </div>
                   </div>
@@ -92,17 +90,15 @@ export function PublicDirectoryView({
 
                 <div className="kv-list">
                   <div className="kv-row">
-                    <span>Địa chỉ Ví EVM đang ủy quyền</span>
-                    <code>
-                      {activeWallet ? activeWallet.address : "Chưa cấp phép ví AUTHORIZED"}
-                    </code>
+                    <span>Ví EVM ủy quyền</span>
+                    <code>Cấu hình ở giai đoạn on-chain (T-004/T-005)</code>
                   </div>
                   <div className="kv-row">
-                    <span>Mạng Blockchain</span>
-                    <strong>Chain ID {activeWallet?.chainId ?? 31337}</strong>
+                    <span>Chế độ phát hành</span>
+                    <strong>Off-chain API · Chain ID 31337</strong>
                   </div>
                   <div className="kv-row">
-                    <span>Số lô Merkle đã neo On-chain</span>
+                    <span>Số lô đã xác nhận phát hành</span>
                     <strong>{orgBatches.length} lô phát hành</strong>
                   </div>
                   <div className="kv-row">
@@ -124,7 +120,7 @@ export function PublicDirectoryView({
                       Kiểm định chứng chỉ ({latestCred.code})
                     </button>
                   ) : (
-                    <span className="cell-sub">Đơn vị chưa có chứng chỉ phát hành công khai</span>
+                    <span className="cell-sub">Đơn vị chưa tải danh sách chứng chỉ công khai</span>
                   )}
                   <button
                     type="button"

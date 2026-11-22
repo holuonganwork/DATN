@@ -327,6 +327,11 @@
   color: var(--status-danger-fg);
 }
 
+.verify-step-item.skip .step-num {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
 .step-body {
   flex: 1;
 }
@@ -354,6 +359,12 @@
 .step-tag.fail {
   background: var(--status-danger-bg);
   color: var(--status-danger-fg);
+}
+
+.step-tag.skip {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
 }
 
 .step-body p {

@@ -1,45 +1,36 @@
 import type { FormEvent } from "react";
 import { BrandLogo } from "../../components/ui/BrandLogo";
-import {
-  organizationStatusLabels,
-  roleDescriptions,
-  roleLabels,
-  type AppState,
-  type UserRole,
-} from "../../domain";
+import { roleDescriptions, roleLabels, type UserRole } from "../../domain";
+import { DEMO_ACCOUNTS } from "../../services";
 
 interface RoleSwitcherGateViewProps {
-  state: AppState;
   selectedRole: UserRole;
-  selectedOrgId: string;
+  isSubmitting: boolean;
+  redirectPath?: string | null;
   onSelectRole: (role: UserRole) => void;
-  onSelectOrgId: (orgId: string) => void;
-  onContinue: (role: UserRole, orgId?: string) => void;
+  onContinue: (role: UserRole) => void;
   onBackToPublic: () => void;
 }
 
 export function RoleSwitcherGateView({
-  state,
   selectedRole,
-  selectedOrgId,
+  isSubmitting,
+  redirectPath,
   onSelectRole,
-  onSelectOrgId,
   onContinue,
   onBackToPublic,
 }: RoleSwitcherGateViewProps) {
-  const roles: UserRole[] = ["ISSUER_APPROVER", "ISSUER_OPERATOR", "SYSTEM_ADMIN"];
-
-  const currentOrg =
-    state.organizations.find((o) => o.id === selectedOrgId) ?? state.organizations[0] ?? null;
-  const currentWallet = currentOrg
-    ? state.wallets.find(
-        (w) => w.organizationId === currentOrg.id && w.status === "AUTHORIZED",
-      )
-    : undefined;
+  const roles: UserRole[] = ["ISSUER_APPROVER", "ISSUER_OPERATOR", "AUDITOR", "SYSTEM_ADMIN"];
+  const demoAccount = DEMO_ACCOUNTS[selectedRole];
+  const scopeSummary =
+    selectedRole === "SYSTEM_ADMIN"
+      ? "Toàn hệ thống (quản trị danh bạ tổ chức đào tạo)"
+      : "Đơn vị đào tạo mặc định gắn theo tài khoản demo";
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onContinue(selectedRole, currentOrg?.id);
+    if (isSubmitting) return;
+    onContinue(selectedRole);
   }
 
   return (
@@ -71,10 +62,10 @@ export function RoleSwitcherGateView({
             <BrandLogo size={48} />
             <div>
               <span className="eyebrow">XÁC THỰC PHIÊN LÀM VIỆC NỘI BỘ</span>
-              <h1>Chọn Tài khoản & Vai trò truy cập Bảng điều khiển</h1>
+              <h1>Chọn Vai trò truy cập Bảng điều khiển</h1>
               <p>
-                Chọn vai trò nghiệp vụ và đơn vị đào tạo để mở không gian làm việc có Sidebar điều
-                hướng tương ứng.
+                Hệ thống sẽ tự động đăng nhập Backend API bằng tài khoản demo tương ứng với vai trò
+                được chọn và cấp JWT phiên làm việc trong bộ nhớ.
               </p>
             </div>
           </div>
@@ -100,53 +91,37 @@ export function RoleSwitcherGateView({
           </div>
 
           <div className="auth-section">
-            <span className="auth-step-label">2. Chọn Đơn vị Đào tạo làm việc (Organization)</span>
-            {state.organizations.length === 0 ? (
+            <span className="auth-step-label">2. Thông tin Tài khoản Demo & Phạm vi Đơn vị</span>
+            <div className="form-grid-2">
               <div className="auth-wallet-preview">
-                <span>Trạng thái Tổ chức Đào tạo</span>
-                <strong>Chưa có đơn vị đào tạo nào được đăng ký trong hệ thống</strong>
-                <small>
-                  Khi tiếp tục, bạn sẽ được đưa tới trang Quản trị Hệ thống (UC-01) để khởi tạo tổ
-                  chức đào tạo đầu tiên.
-                </small>
+                <span>Tài khoản demo sẽ đăng nhập</span>
+                <code>{demoAccount.email}</code>
+                <small>Gọi POST /v1/auth/login với dữ liệu seed (--demo)</small>
               </div>
-            ) : (
-              <div className="form-grid-2">
-                <label className="form-field">
-                  <span>Đơn vị Đào tạo</span>
-                  <select
-                    value={currentOrg?.id ?? ""}
-                    onChange={(event) => onSelectOrgId(event.target.value)}
-                  >
-                    {state.organizations.map((org) => (
-                      <option key={org.id} value={org.id}>
-                        {org.code} — {org.displayName} ({organizationStatusLabels[org.status]})
-                      </option>
-                    ))}
-                  </select>
-                </label>
 
-                <div className="auth-wallet-preview">
-                  <span>Ví EVM đang ủy quyền của đơn vị</span>
-                  <code>
-                    {currentWallet ? currentWallet.address : "Đơn vị chưa có ví EVM AUTHORIZED"}
-                  </code>
+              <div className="auth-wallet-preview">
+                <span>Đơn vị & Chế độ phát hành</span>
+                <strong>{scopeSummary}</strong>
+                <small>
+                  Chế độ off-chain · Quản lý ví EVM sẽ cấu hình ở giai đoạn on-chain (T-004/T-005)
+                </small>
+                {redirectPath && (
                   <small>
-                    {currentWallet
-                      ? `Chain ID ${currentWallet.chainId} · Ký giao dịch trực tiếp qua EIP-1193`
-                      : "Cần Quản trị Hệ thống cấp phép ví trước khi ký lô"}
+                    Sau khi đăng nhập sẽ mở: <code>{redirectPath}</code>
                   </small>
-                </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
 
           <div className="auth-gate-actions">
             <button type="button" className="btn-secondary" onClick={onBackToPublic}>
               ← Hủy & Về Website Công khai
             </button>
-            <button type="submit" className="btn-primary">
-              Tiếp tục vào Bảng điều khiển ({roleLabels[selectedRole]}) →
+            <button type="submit" className="btn-primary" disabled={isSubmitting}>
+              {isSubmitting
+                ? "Đang đăng nhập Backend..."
+                : `Tiếp tục vào Bảng điều khiển (${roleLabels[selectedRole]}) →`}
             </button>
           </div>
         </form>

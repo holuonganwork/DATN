@@ -12,7 +12,6 @@ import { shortHash } from "../../services";
 interface ConsoleOverviewViewProps {
   role: UserRole;
   selectedOrg: AppState["organizations"][number];
-  activeOrgWallet: AppState["wallets"][number] | undefined;
   orgCourses: AppState["courses"];
   orgLearners: AppState["learners"];
   orgBatches: AppState["batches"];
@@ -26,7 +25,6 @@ interface ConsoleOverviewViewProps {
 export function ConsoleOverviewView({
   role,
   selectedOrg,
-  activeOrgWallet,
   orgCourses,
   orgLearners,
   orgBatches,
@@ -68,7 +66,7 @@ export function ConsoleOverviewView({
           <span className="kpi-label">LÔ PHÁT HÀNH CỦA ĐƠN VỊ</span>
           <strong className="kpi-value">{orgBatches.length}</strong>
           <span className="kpi-foot">
-            {orgBatches.filter((b) => b.status === "CONFIRMED").length} lô đã neo On-chain
+            {orgBatches.filter((b) => b.status === "CONFIRMED").length} lô đã xác nhận phát hành
           </span>
         </article>
         <article className="kpi-card">
@@ -88,11 +86,11 @@ export function ConsoleOverviewView({
           </span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">VÍ EVM ỦY QUYỀN</span>
-          <strong className="kpi-value">
-            {activeOrgWallet ? shortHash(activeOrgWallet.address, 6, 4) : "Chưa cấp"}
-          </strong>
-          <span className="kpi-foot">Vai trò hiện tại: {roleLabels[role]}</span>
+          <span className="kpi-label">CHẾ ĐỘ PHÁT HÀNH</span>
+          <strong className="kpi-value">Off-chain</strong>
+          <span className="kpi-foot">
+            Vai trò: {roleLabels[role]} · Ví EVM: giai đoạn on-chain
+          </span>
         </article>
       </section>
 
@@ -144,7 +142,7 @@ export function ConsoleOverviewView({
                         Merkle Root: {batch.merkleRoot ? shortHash(batch.merkleRoot, 10, 6) : "—"}
                       </div>
                     </td>
-                    <td>{batch.entries.length} hồ sơ</td>
+                    <td>{batch.entryCount} hồ sơ</td>
                     <td>
                       <span
                         className={`status-pill ${

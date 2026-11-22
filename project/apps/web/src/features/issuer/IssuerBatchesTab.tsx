@@ -1,23 +1,26 @@
 import { useState, type FormEvent } from "react";
 import {
   BATCH_PIPELINE_STEPS,
-  addEntryToBatch,
-  approveBatch,
   batchStatusLabels,
-  confirmBatchPublish,
-  createBatch,
-  freezeBatch,
-  removeBatchEntry,
-  roleLabels,
-  validateBatch,
   type AppState,
   type BatchEntry,
   type Credential,
   type IssuerSubTab,
   type NoticeBanner,
+  type RunAction,
   type UserRole,
 } from "../../domain";
-import { formatDateTime, shortHash } from "../../services";
+import {
+  addBatchEntry,
+  approveBatch,
+  createBatch,
+  formatDateTime,
+  freezeBatch,
+  publishBatch,
+  removeBatchEntry,
+  shortHash,
+  validateBatch,
+} from "../../services";
 
 interface IssuerBatchesTabProps {
   state: AppState;
@@ -30,9 +33,8 @@ interface IssuerBatchesTabProps {
   selectedBatchEntries: BatchEntry[];
   onSelectBatch: (batchId: string) => void;
   onSubTabChange: (tab: IssuerSubTab) => void;
-  onStateChange: (next: AppState) => void;
+  runAction: RunAction;
   onNotify: (tone: NoticeBanner["tone"], message: string) => void;
-  onOpenPublishModal: (batchId: string) => void;
   onSelectCredentialForVerify: (credential: Credential) => void;
   onOpenCredentialDetail: (credentialId: string) => void;
 }
@@ -48,9 +50,8 @@ export function IssuerBatchesTab({
   selectedBatchEntries,
   onSelectBatch,
   onSubTabChange,
-  onStateChange,
+  runAction,
   onNotify,
-  onOpenPublishModal,
   onSelectCredentialForVerify,
   onOpenCredentialDetail,
 }: IssuerBatchesTabProps) {
@@ -62,43 +63,43 @@ export function IssuerBatchesTab({
   const [entryIssuedDate, setEntryIssuedDate] = useState<string>("");
   const [entryExpiresDate, setEntryExpiresDate] = useState<string>("");
 
-  function handleCreateBatch(event: FormEvent) {
+  async function handleCreateBatch(event: FormEvent) {
     event.preventDefault();
-    const res = createBatch(state, {
-      organizationId: selectedOrg.id,
-      courseId: newBatchCourseId || orgCourses[0]?.id || "",
-      title: newBatchTitle,
-      chainId: 31337,
-    });
-    if (res.error || !res.batch) {
-      onNotify("danger", res.error ?? "Không thể tạo lô phát hành mới.");
-      return;
-    }
-    onStateChange(res.state);
-    onSelectBatch(res.batch.id);
+    const courseId = newBatchCourseId || orgCourses[0]?.id || "";
+    if (!courseId) return;
+    const created = await runAction(
+      () =>
+        createBatch({
+          organizationId: selectedOrg.id,
+          courseId,
+          title: newBatchTitle,
+        }),
+      (batch) => `Đã khởi tạo lô nháp ${batch.code}.`,
+    );
+    if (!created) return;
+    onSelectBatch(created.id);
     setNewBatchTitle("");
-    onNotify("success", `Đã khởi tạo lô nháp ${res.batch.code}.`);
   }
 
-  function handleAddEntry(event: FormEvent) {
+  async function handleAddEntry(event: FormEvent) {
     event.preventDefault();
     if (!selectedBatch) return;
-    const res = addEntryToBatch(state, {
-      batchId: selectedBatch.id,
-      learnerId: entryLearnerId || orgLearners[0]?.id || "",
-      result: entryResult,
-      issuedAt: entryIssuedDate ? `${entryIssuedDate}T00:00:00Z` : "",
-      expiresAt: entryExpiresDate ? `${entryExpiresDate}T00:00:00Z` : null,
-    });
-    if (res.error) {
-      onNotify("danger", res.error);
-      return;
-    }
-    onStateChange(res.state);
+    const learnerId = entryLearnerId || orgLearners[0]?.id || "";
+    if (!learnerId) return;
+    const updated = await runAction(
+      () =>
+        addBatchEntry(selectedBatch.id, {
+          learnerId,
+          result: entryResult,
+          issuedAt: entryIssuedDate ? `${entryIssuedDate}T00:00:00Z` : "",
+          expiresAt: entryExpiresDate ? `${entryExpiresDate}T00:00:00Z` : null,
+        }),
+      "Đã thêm hồ sơ học viên vào lô nháp.",
+    );
+    if (!updated) return;
     setEntryResult("");
     setEntryIssuedDate("");
     setEntryExpiresDate("");
-    onNotify("success", "Đã thêm hồ sơ học viên vào lô nháp.");
   }
 
   return (
@@ -137,13 +138,13 @@ export function IssuerBatchesTab({
                   </span>
                 </div>
                 <strong>{batch.title}</strong>
-                <small>{batch.entries.length} hồ sơ trong lô</small>
+                <small>{batch.entryCount} hồ sơ trong lô</small>
               </button>
             ))
           )}
         </div>
 
-        <form className="compact-form" onSubmit={handleCreateBatch}>
+        <form className="compact-form" onSubmit={(event) => void handleCreateBatch(event)}>
           <span className="eyebrow">KHỞI TẠO LÔ MỚI (UC-03)</span>
           <label className="form-field">
             <span>Chương trình đào tạo</span>
@@ -209,18 +210,12 @@ export function IssuerBatchesTab({
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => {
-                      const res = validateBatch(state, selectedBatch.id);
-                      onStateChange(res.state);
-                      if (res.error) {
-                        onNotify("danger", res.error);
-                        return;
-                      }
-                      onNotify(
-                        "success",
-                        `Lô ${selectedBatch.code} đã vượt qua kiểm tra hợp lệ (VALIDATED).`,
-                      );
-                    }}
+                    onClick={() =>
+                      void runAction(
+                        () => validateBatch(selectedBatch.id),
+                        (batch) => `Lô ${batch.code} đã vượt qua kiểm tra hợp lệ (VALIDATED).`,
+                      )
+                    }
                   >
                     Bước 2: Kiểm tra tính hợp lệ (Validate) →
                   </button>
@@ -231,24 +226,17 @@ export function IssuerBatchesTab({
                     type="button"
                     className="btn-primary"
                     onClick={() => {
-                      if (role !== "ISSUER_APPROVER" && role !== "SYSTEM_ADMIN") {
+                      if (role !== "ISSUER_APPROVER") {
                         onNotify(
                           "warning",
-                          "Vui lòng chuyển sang vai trò 'Người Duyệt & Ký số' để phê duyệt lô.",
+                          "Vui lòng chuyển sang vai trò 'Người Duyệt & Ký số' (ISSUER_APPROVER) để phê duyệt lô.",
                         );
                         return;
                       }
-                      const res = approveBatch(
-                        state,
-                        selectedBatch.id,
-                        `${selectedOrg.code} (${roleLabels[role]})`,
+                      void runAction(
+                        () => approveBatch(selectedBatch.id),
+                        (batch) => `Đã phê duyệt lô ${batch.code} (APPROVED).`,
                       );
-                      if (res.error) {
-                        onNotify("danger", res.error);
-                        return;
-                      }
-                      onStateChange(res.state);
-                      onNotify("success", `Đã phê duyệt lô ${selectedBatch.code} (APPROVED).`);
                     }}
                   >
                     Bước 3: Phê duyệt Lô (Approve) →
@@ -260,14 +248,15 @@ export function IssuerBatchesTab({
                     type="button"
                     className="btn-primary"
                     onClick={() => {
-                      const res = freezeBatch(state, selectedBatch.id);
-                      if (res.error) {
-                        onNotify("danger", res.error);
+                      if (role !== "ISSUER_APPROVER") {
+                        onNotify(
+                          "warning",
+                          "Vui lòng chuyển sang vai trò 'Người Duyệt & Ký số' (ISSUER_APPROVER) để đóng băng lô.",
+                        );
                         return;
                       }
-                      onStateChange(res.state);
-                      onNotify(
-                        "success",
+                      void runAction(
+                        () => freezeBatch(selectedBatch.id),
                         "Đã chuẩn hóa JCS, tạo lá và đóng băng Merkle Root thành công (FROZEN).",
                       );
                     }}
@@ -280,33 +269,19 @@ export function IssuerBatchesTab({
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => onOpenPublishModal(selectedBatch.id)}
+                    onClick={() =>
+                      void runAction(
+                        () => publishBatch(selectedBatch.id),
+                        "Đã phát hành lô chứng chỉ thành công (chế độ off-chain).",
+                      )
+                    }
                   >
-                    Bước 5: Ký Ví EVM & Neo On-chain →
+                    Bước 5: Phát hành lô (Off-chain) →
                   </button>
                 )}
 
                 {selectedBatch.status === "PENDING_CHAIN" && (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                      const res = confirmBatchPublish(state, {
-                        batchId: selectedBatch.id,
-                      });
-                      if (res.error) {
-                        onNotify("danger", res.error);
-                        return;
-                      }
-                      onStateChange(res.state);
-                      onNotify(
-                        "success",
-                        "Giao dịch đã xác nhận khối (CONFIRMED) và phát hành gói chứng chỉ.",
-                      );
-                    }}
-                  >
-                    Bước 6: Đồng bộ Receipt & Xác nhận Khối →
-                  </button>
+                  <span className="status-pill tone-warn">Đang chờ xác nhận</span>
                 )}
               </div>
             </div>
@@ -334,22 +309,17 @@ export function IssuerBatchesTab({
                   <span>MERKLE ROOT (SHA-256)</span>
                   <code>{selectedBatch.merkleRoot}</code>
                 </div>
-                {selectedBatch.txHash && (
+                {selectedBatch.issuanceRef && (
                   <div>
-                    <span>ON-CHAIN TX HASH</span>
-                    <code>
-                      {shortHash(selectedBatch.txHash, 14, 10)}
-                      {selectedBatch.blockNumber !== undefined
-                        ? ` (Block #${selectedBatch.blockNumber})`
-                        : ""}
-                    </code>
+                    <span>MÃ THAM CHIẾU PHÁT HÀNH (OFF-CHAIN)</span>
+                    <code>{shortHash(selectedBatch.issuanceRef, 14, 10)}</code>
                   </div>
                 )}
               </div>
             )}
 
             {selectedBatch.status === "DRAFT" && (
-              <form className="add-entry-bar" onSubmit={handleAddEntry}>
+              <form className="add-entry-bar" onSubmit={(event) => void handleAddEntry(event)}>
                 <label className="form-field">
                   <span>Học viên</span>
                   <select
@@ -439,6 +409,11 @@ export function IssuerBatchesTab({
                           <td>
                             <strong>{entry.holderName}</strong>
                             <div className="cell-sub">{entry.subjectRef}</div>
+                            {entry.validationErrors.length > 0 && (
+                              <div className="inline-error">
+                                {entry.validationErrors.join("; ")}
+                              </div>
+                            )}
                           </td>
                           <td>
                             <strong>{entry.result}</strong>
@@ -447,9 +422,9 @@ export function IssuerBatchesTab({
                             </div>
                           </td>
                           <td>
-                            <code>{entry.pdfFileName}</code>
+                            <code>{entry.pdfFileName ?? "Chưa đính kèm (Off-chain)"}</code>
                             <div className="cell-sub">
-                              SHA-256: {shortHash(entry.pdfSha256, 8, 6)}
+                              SHA-256: {entry.pdfSha256 ? shortHash(entry.pdfSha256, 8, 6) : "—"}
                             </div>
                           </td>
                           <td>
@@ -463,17 +438,12 @@ export function IssuerBatchesTab({
                               <button
                                 type="button"
                                 className="btn-ghost"
-                                onClick={() => {
-                                  const res = removeBatchEntry(state, {
-                                    batchId: selectedBatch.id,
-                                    entryId: entry.id,
-                                  });
-                                  if (res.error) {
-                                    onNotify("danger", res.error);
-                                    return;
-                                  }
-                                  onStateChange(res.state);
-                                }}
+                                onClick={() =>
+                                  void runAction(
+                                    () => removeBatchEntry(selectedBatch.id, entry.id),
+                                    "Đã xóa hồ sơ khỏi lô nháp.",
+                                  )
+                                }
                               >
                                 Xóa
                               </button>

@@ -1,32 +1,40 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router-dom";
 import { ConsoleSidebar } from "./components/layout/ConsoleSidebar";
 import { ConsoleTopbar } from "./components/layout/ConsoleTopbar";
 import { PublicFooter } from "./components/layout/PublicFooter";
 import { PublicHeader } from "./components/layout/PublicHeader";
 import { CredentialDetailModal } from "./components/modals/CredentialDetailModal";
-import { PublishBatchModal } from "./components/modals/PublishBatchModal";
 import { ReissueCredentialModal } from "./components/modals/ReissueCredentialModal";
 import { RevokeCredentialModal } from "./components/modals/RevokeCredentialModal";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import {
-  buildCredentialPackage,
-  buildPublishIntent,
-  confirmBatchPublish,
-  reissueCredential,
-  revokeCredential,
+  CONSOLE_ROUTES,
+  createInitialState,
+  LOGIN_ROUTE,
+  PUBLIC_ROUTES,
+  resolveConsolePage,
+  resolvePublicPage,
   roleLabels,
-  submitPublishTransaction,
+  sanitizeConsoleRedirect,
   TRUSTED_CHAINS,
-  verifyCredential,
-  verifyCredentialPackage,
+  verifyCodeRoute,
   type AppState,
   type ConsolePage,
   type Credential,
   type CredentialPackage,
   type NoticeBanner,
   type PublicPage,
-  type PublishIntent,
-  type SurfaceMode,
+  type RunAction,
+  type SessionUser,
   type UserRole,
   type VerificationReport,
   type VerifierMode,
@@ -41,18 +49,42 @@ import { PublicHomeView } from "./pages/public/PublicHomePage";
 import { PublicStandardsView } from "./pages/public/PublicStandardsPage";
 import { PublicVerifierView } from "./pages/public/PublicVerifierPage";
 import {
+  ApiError,
+  buildVerifyUrl,
   computeFileSha256Hex,
-  loadWorkspaceState,
-  saveWorkspaceState,
+  copyTextToClipboard,
+  DEMO_ACCOUNTS,
+  downloadCredentialPackageJson,
+  getCredentialPackage,
+  loadWorkspace,
+  login,
+  reissueCredential,
+  revokeCredential,
+  setAuthToken,
   shortHash,
+  verifyByCode,
+  verifyPackage,
 } from "./services";
 
 export function App() {
-  const [state, setState] = useState<AppState>(() => loadWorkspaceState());
+  const location = useLocation();
+  const navigate = useNavigate();
+  const verifyCodeMatch = useMatch("/verify/:code");
+  const routeVerifyCode = verifyCodeMatch?.params.code
+    ? decodeURIComponent(verifyCodeMatch.params.code).trim().toUpperCase()
+    : null;
+  const isVerifyRoute =
+    location.pathname === PUBLIC_ROUTES.verifier ||
+    location.pathname.startsWith(`${PUBLIC_ROUTES.verifier}/`);
+  const publicPage = resolvePublicPage(location.pathname);
+  const consolePage = resolveConsolePage(location.pathname);
+  const redirectTarget = sanitizeConsoleRedirect(
+    new URLSearchParams(location.search).get("redirect"),
+  );
 
-  const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>("public");
-  const [publicPage, setPublicPage] = useState<PublicPage>("home");
-  const [consolePage, setConsolePage] = useState<ConsolePage>("overview");
+  const [state, setState] = useState<AppState>(() => createInitialState());
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
   const [role, setRole] = useState<UserRole>("ISSUER_APPROVER");
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
@@ -63,21 +95,20 @@ export function App() {
     id: 0,
     remainingMs: 4000,
   });
+  const inspectorTimerRef = useRef<number | null>(null);
+  const lastRouteCodeRef = useRef<string | null>(null);
   const [headerQuickCode, setHeaderQuickCode] = useState<string>("");
 
-  // Verifier state (starts completely empty until user searches or uploads a file)
   const [verifierMode, setVerifierMode] = useState<VerifierMode>("lookup");
   const [lookupCode, setLookupCode] = useState<string>("");
-  const [submittedCode, setSubmittedCode] = useState<string>("");
   const [activePackage, setActivePackage] = useState<CredentialPackage | null>(null);
   const [inspectorJsonText, setInspectorJsonText] = useState<string>("");
   const [jsonParseError, setJsonParseError] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedFileHash, setUploadedFileHash] = useState<string | undefined>(undefined);
+  const [verificationReport, setVerificationReport] = useState<VerificationReport | null>(null);
 
-  // Modals state (no pre-filled mock values)
   const [detailCredentialId, setDetailCredentialId] = useState<string | null>(null);
-  const [publishIntentModal, setPublishIntentModal] = useState<PublishIntent | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Credential | null>(null);
   const [revokeReasonText, setRevokeReasonText] = useState<string>("");
   const [reissueTarget, setReissueTarget] = useState<Credential | null>(null);
@@ -86,9 +117,68 @@ export function App() {
   const [reissueExpiresAt, setReissueExpiresAt] = useState<string>("");
   const [reissueReason, setReissueReason] = useState<string>("");
 
+  function showNotice(tone: NoticeBanner["tone"], message: string) {
+    setNoticeHovered(false);
+    setNotice((prev) => ({
+      id: Math.max(Date.now(), (prev?.id ?? 0) + 1),
+      tone,
+      message,
+    }));
+  }
+
+  function navigatePublic(page: PublicPage) {
+    navigate(PUBLIC_ROUTES[page]);
+  }
+
+  function navigateConsole(page: ConsolePage) {
+    navigate(CONSOLE_ROUTES[page]);
+  }
+
+  function openAuthGate(redirectPath?: string) {
+    navigate(
+      redirectPath ? `${LOGIN_ROUTE}?redirect=${encodeURIComponent(redirectPath)}` : LOGIN_ROUTE,
+    );
+  }
+
+  async function refreshWorkspace(targetUser: SessionUser | null = session): Promise<void> {
+    try {
+      const nextState = await loadWorkspace(targetUser);
+      setState(nextState);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Không thể tải dữ liệu từ Backend API.";
+      showNotice("danger", message);
+    }
+  }
+
   useEffect(() => {
-    saveWorkspaceState(state);
-  }, [state]);
+    void refreshWorkspace(null);
+    return () => {
+      if (inspectorTimerRef.current !== null) {
+        window.clearTimeout(inspectorTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!isVerifyRoute) {
+      lastRouteCodeRef.current = null;
+      return;
+    }
+    if (routeVerifyCode) {
+      if (lastRouteCodeRef.current !== routeVerifyCode) {
+        lastRouteCodeRef.current = routeVerifyCode;
+        void handleCodeSearch(routeVerifyCode);
+      }
+      return;
+    }
+    if (lastRouteCodeRef.current !== null) {
+      lastRouteCodeRef.current = null;
+      void handleCodeSearch("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVerifyRoute, routeVerifyCode]);
 
   useEffect(() => {
     if (!notice) {
@@ -119,6 +209,21 @@ export function App() {
     };
   }, [notice, noticeHovered]);
 
+  const runAction: RunAction = async (action, successMessage) => {
+    try {
+      const result = await action();
+      const message = typeof successMessage === "function" ? successMessage(result) : successMessage;
+      showNotice("success", message);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Thao tác API thất bại.";
+      showNotice("danger", message);
+      return null;
+    } finally {
+      await refreshWorkspace();
+    }
+  };
+
   const primaryChain = TRUSTED_CHAINS[0];
 
   const selectedOrg = useMemo(
@@ -127,16 +232,6 @@ export function App() {
       state.organizations[0] ??
       null,
     [state.organizations, selectedOrgId],
-  );
-
-  const activeOrgWallet = useMemo(
-    () =>
-      selectedOrg
-        ? state.wallets.find(
-            (wallet) => wallet.organizationId === selectedOrg.id && wallet.status === "AUTHORIZED",
-          )
-        : undefined,
-    [state.wallets, selectedOrg],
   );
 
   const orgCourses = useMemo(
@@ -180,93 +275,138 @@ export function App() {
     [state.credentials, detailCredentialId],
   );
 
-  const verificationReport: VerificationReport | null = useMemo(() => {
-    if (activePackage) {
-      return verifyCredentialPackage(state, activePackage, {
-        uploadedPdfSha256: uploadedFileHash,
-      });
-    }
-    if (submittedCode.trim()) {
-      return verifyCredential(state, submittedCode, { uploadedPdfSha256: uploadedFileHash });
-    }
-    return null;
-  }, [state, activePackage, submittedCode, uploadedFileHash]);
-
-  function showNotice(tone: NoticeBanner["tone"], message: string) {
-    setNoticeHovered(false);
-    setNotice((prev) => ({
-      id: Math.max(Date.now(), (prev?.id ?? 0) + 1),
-      tone,
-      message,
-    }));
-  }
-
   function getOrganizationName(orgId: string): string {
     return state.organizations.find((o) => o.id === orgId)?.displayName ?? orgId;
   }
 
-  function selectCredentialForVerify(credential: Credential) {
-    const pkg = buildCredentialPackage(state, credential.id);
-    setLookupCode(credential.code);
-    setSubmittedCode(credential.code);
-    setActivePackage(pkg);
-    setInspectorJsonText(pkg ? JSON.stringify(pkg, null, 2) : "");
+  async function verifyPackageNow(pkg: CredentialPackage): Promise<void> {
+    try {
+      const report = await verifyPackage(pkg);
+      setVerificationReport({
+        result: report.result,
+        checks: report.checks,
+        verifiedAt: report.verifiedAt,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Không thể xác thực gói chứng chỉ qua Backend.";
+      showNotice("danger", message);
+    }
+  }
+
+  async function handleCodeSearch(codeInput: string): Promise<void> {
+    const normalized = codeInput.trim().toUpperCase();
+    setLookupCode(normalized);
     setJsonParseError(null);
     setUploadedFileName(null);
     setUploadedFileHash(undefined);
-    setSurfaceMode("public");
-    setPublicPage("verifier");
-  }
-
-  function handleCodeSearch(codeInput: string) {
-    const normalized = codeInput.trim().toUpperCase();
-    setLookupCode(normalized);
-    setSubmittedCode(normalized);
     if (!normalized) {
       setActivePackage(null);
       setInspectorJsonText("");
+      setVerificationReport(null);
       return;
     }
-    const found = state.credentials.find(
-      (item) => item.code.toUpperCase() === normalized || item.id.toUpperCase() === normalized,
-    );
-    if (found) {
-      const pkg = buildCredentialPackage(state, found.id);
-      setActivePackage(pkg);
-      setInspectorJsonText(pkg ? JSON.stringify(pkg, null, 2) : "");
-    } else {
-      setActivePackage(null);
-      setInspectorJsonText("");
+
+    try {
+      const res = await verifyByCode(normalized);
+      setActivePackage(res.package);
+      setInspectorJsonText(JSON.stringify(res.package, null, 2));
+      setVerificationReport({
+        result: res.verification.result,
+        checks: res.verification.checks,
+        verifiedAt: res.verification.verifiedAt,
+        credential: res.credential,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "NOT_FOUND") {
+        setActivePackage(null);
+        setInspectorJsonText("");
+        setVerificationReport({
+          result: "NOT_FOUND",
+          checks: [],
+          verifiedAt: new Date().toISOString(),
+        });
+        return;
+      }
+      const message =
+        error instanceof Error ? error.message : "Không thể tra cứu mã chứng chỉ trên Backend.";
+      showNotice("danger", message);
     }
-    setJsonParseError(null);
-    setUploadedFileName(null);
-    setUploadedFileHash(undefined);
+  }
+
+  function navigateToVerifyCode(codeInput: string) {
+    const normalized = codeInput.trim().toUpperCase();
+    if (!normalized) {
+      if (isVerifyRoute) {
+        lastRouteCodeRef.current = null;
+        void handleCodeSearch("");
+      } else {
+        navigate(PUBLIC_ROUTES.verifier);
+      }
+      return;
+    }
+    if (isVerifyRoute && routeVerifyCode === normalized) {
+      void handleCodeSearch(normalized);
+      return;
+    }
+    navigate(verifyCodeRoute(normalized));
+  }
+
+  function selectCredentialForVerify(credential: Credential) {
+    navigateToVerifyCode(credential.code);
+  }
+
+  async function handleDownloadPackage(credential: Credential): Promise<void> {
+    try {
+      const pkg = await getCredentialPackage(credential.id);
+      downloadCredentialPackageJson(credential.code, pkg);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Không thể tải gói chứng chỉ từ Backend.";
+      showNotice("danger", message);
+    }
+  }
+
+  async function handleCopyVerifyLink(code: string): Promise<void> {
+    const url = buildVerifyUrl(code);
+    const copied = await copyTextToClipboard(url);
+    if (copied) {
+      showNotice("success", `Đã sao chép link xác thực: ${url}`);
+    } else {
+      showNotice("warning", `Không thể truy cập clipboard. Link xác thực: ${url}`);
+    }
   }
 
   function handleHeaderQuickSubmit(event: FormEvent) {
     event.preventDefault();
     if (!headerQuickCode.trim()) return;
-    handleCodeSearch(headerQuickCode);
-    setSurfaceMode("public");
-    setPublicPage("verifier");
+    navigateToVerifyCode(headerQuickCode);
     setHeaderQuickCode("");
   }
 
   function handleInspectorTextChange(text: string) {
     setInspectorJsonText(text);
+    if (inspectorTimerRef.current !== null) {
+      window.clearTimeout(inspectorTimerRef.current);
+      inspectorTimerRef.current = null;
+    }
     if (!text.trim()) {
       setJsonParseError(null);
       setActivePackage(null);
+      setVerificationReport(null);
       return;
     }
     try {
       const parsed = JSON.parse(text) as CredentialPackage;
-      if (!parsed || typeof parsed !== "object" || !parsed.payload || !parsed.anchor) {
+      if (!parsed || typeof parsed !== "object" || !parsed.payload || !parsed.anchor || !parsed.proof) {
         setJsonParseError("Cấu trúc JSON thiếu trường bắt buộc (payload, anchor, proof).");
         return;
       }
       setJsonParseError(null);
       setActivePackage(parsed);
+      inspectorTimerRef.current = window.setTimeout(() => {
+        void verifyPackageNow(parsed);
+      }, 600);
     } catch {
       setJsonParseError("Cú pháp JSON không hợp lệ.");
     }
@@ -287,8 +427,8 @@ export function App() {
       setJsonParseError(null);
       setActivePackage(parsed);
       setLookupCode(parsed.payload.credentialId);
-      setSubmittedCode(parsed.payload.credentialId);
-      showNotice("success", `Đã nạp gói chứng chỉ từ file "${file.name}".`);
+      await verifyPackageNow(parsed);
+      showNotice("success", `Đã nạp và đối chiếu gói chứng chỉ từ file "${file.name}".`);
     } catch {
       setJsonParseError("Không thể phân tích cú pháp JSON từ file đã chọn.");
     }
@@ -315,47 +455,38 @@ export function App() {
     }
   }
 
-  function handleEnterConsoleWithRole(nextRole: UserRole, nextOrgId?: string) {
-    setRole(nextRole);
-    if (nextOrgId) {
-      setSelectedOrgId(nextOrgId);
-    }
-    const hasOrgs = state.organizations.length > 0;
-    setConsolePage(nextRole === "SYSTEM_ADMIN" || !hasOrgs ? "admin" : "overview");
-    setSurfaceMode("console");
-    showNotice("success", `Đã mở Cổng Quản lý với vai trò: ${roleLabels[nextRole]}.`);
-  }
-
-  function handleOpenPublishModal(batchId: string) {
-    const res = buildPublishIntent(state, batchId);
-    if (!res.intent) {
-      showNotice("danger", res.error ?? "Không thể khởi tạo yêu cầu ký giao dịch.");
-      return;
-    }
-    setPublishIntentModal(res.intent);
-  }
-
-  function handleSignAndSubmitIntent() {
-    if (!publishIntentModal) return;
-    const res = submitPublishTransaction(state, publishIntentModal.batchId);
-    if (res.error) {
-      showNotice("danger", res.error);
-      return;
-    }
-    setState(res.state);
-    setPublishIntentModal(null);
-
-    const confirmRes = confirmBatchPublish(res.state, {
-      batchId: publishIntentModal.batchId,
-    });
-    if (!confirmRes.error) {
-      setState(confirmRes.state);
+  async function handleEnterConsoleWithRole(nextRole: UserRole): Promise<void> {
+    setIsLoggingIn(true);
+    try {
+      const res = await login(DEMO_ACCOUNTS[nextRole]);
+      setAuthToken(res.accessToken);
+      setSession(res.user);
+      setRole(res.user.role);
+      setSelectedOrgId(res.user.organizationId ?? "");
+      setSelectedBatchId("");
+      await refreshWorkspace(res.user);
+      const defaultRoute =
+        res.user.role === "SYSTEM_ADMIN"
+          ? CONSOLE_ROUTES.admin
+          : res.user.role === "AUDITOR"
+            ? CONSOLE_ROUTES.events
+            : CONSOLE_ROUTES.overview;
+      navigate(redirectTarget ?? defaultRoute, { replace: true });
       showNotice(
         "success",
-        "Đã ký giao dịch ví EVM, neo Merkle Root lên hợp đồng thông minh và phát hành chứng chỉ thành công.",
+        `Đã đăng nhập ${res.user.displayName} (${roleLabels[res.user.role]}).`,
       );
-    } else {
-      showNotice("warning", "Đã gửi giao dịch lên mạng EVM (đang chờ xác nhận khối).");
+    } catch (error) {
+      setAuthToken(null);
+      setSession(null);
+      const message =
+        error instanceof Error ? error.message : "Đăng nhập Backend API thất bại.";
+      showNotice(
+        "danger",
+        `${message} (Hãy chạy npm run db:seed -- --demo trong project/apps/api)`,
+      );
+    } finally {
+      setIsLoggingIn(false);
     }
   }
 
@@ -364,19 +495,20 @@ export function App() {
     setRevokeReasonText("");
   }
 
-  function handleConfirmRevoke(event: FormEvent) {
+  async function handleConfirmRevoke(event: FormEvent) {
     event.preventDefault();
     if (!revokeTarget || !revokeReasonText.trim()) return;
-    const nextState = revokeCredential(state, revokeTarget.id, revokeReasonText);
-    setState(nextState);
-    const updatedPkg = buildCredentialPackage(nextState, revokeTarget.id);
-    if (activePackage?.payload.credentialId === revokeTarget.batchEntryId) {
-      setActivePackage(updatedPkg);
-      setInspectorJsonText(updatedPkg ? JSON.stringify(updatedPkg, null, 2) : "");
+    const target = revokeTarget;
+    const updated = await runAction(
+      () => revokeCredential(target.id, revokeReasonText),
+      `Đã thu hồi chứng chỉ ${target.code} (chế độ off-chain).`,
+    );
+    if (!updated) return;
+    if (activePackage?.payload.credentialId === target.batchEntryId) {
+      await handleCodeSearch(target.code);
     }
     setRevokeTarget(null);
     setRevokeReasonText("");
-    showNotice("warning", `Đã thu hồi chứng chỉ ${revokeTarget.code} trên sổ đăng ký On-chain.`);
   }
 
   function openReissueModal(credential: Credential) {
@@ -387,278 +519,352 @@ export function App() {
     setReissueReason("");
   }
 
-  function handleConfirmReissue(event: FormEvent) {
+  async function handleConfirmReissue(event: FormEvent) {
     event.preventDefault();
     if (!reissueTarget) return;
-    const res = reissueCredential(state, {
-      credentialId: reissueTarget.id,
-      holderName: reissueName,
-      result: reissueResultText,
-      expiresAt: reissueExpiresAt ? `${reissueExpiresAt}T00:00:00Z` : null,
-      reason: reissueReason,
-    });
-    if (res.error || !res.newCredential) {
-      showNotice("danger", res.error ?? "Cấp lại chứng chỉ thất bại.");
-      return;
-    }
-    setState(res.state);
-    const newPkg = buildCredentialPackage(res.state, res.newCredential.id);
-    setLookupCode(res.newCredential.code);
-    setSubmittedCode(res.newCredential.code);
-    setActivePackage(newPkg);
-    setInspectorJsonText(newPkg ? JSON.stringify(newPkg, null, 2) : "");
-    setReissueTarget(null);
-    showNotice(
-      "success",
-      `Đã cấp lại chứng chỉ mới ${res.newCredential.code} (thay thế cho ${reissueTarget.code}).`,
+    const target = reissueTarget;
+    const reissued = await runAction(
+      () =>
+        reissueCredential(target.id, {
+          holderName: reissueName,
+          result: reissueResultText,
+          expiresAt: reissueExpiresAt ? `${reissueExpiresAt}T00:00:00Z` : null,
+          reason: reissueReason,
+        }),
+      (nextCred) => `Đã cấp lại chứng chỉ mới ${nextCred.code} (thay thế cho ${target.code}).`,
     );
+    if (!reissued) return;
+    setReissueTarget(null);
+    await handleCodeSearch(reissued.code);
   }
+
+  const emptyOrgCard = (
+    <div className="panel-card">
+      <span className="eyebrow">CHƯA CÓ ĐƠN VỊ ĐÀO TẠO TRONG HỆ THỐNG</span>
+      <h2>Vui lòng đăng ký Tổ chức Đào tạo trước khi vận hành phát hành</h2>
+      <p className="panel-desc">
+        Hiện chưa có tổ chức nào khả dụng cho phiên này. Hãy chuyển sang vai trò{" "}
+        <strong>Quản trị Hệ thống (SYSTEM_ADMIN)</strong> để đăng ký và kích hoạt đơn vị đào tạo
+        đầu tiên.
+      </p>
+      <div className="button-row">
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            setRole("SYSTEM_ADMIN");
+            openAuthGate(CONSOLE_ROUTES.admin);
+          }}
+        >
+          Đăng nhập Quản trị Tổ chức (UC-01) →
+        </button>
+      </div>
+    </div>
+  );
+
+  const publicShell = (
+    <>
+      <PublicHeader
+        publicPage={publicPage}
+        activeOrgsCount={state.organizations.filter((o) => o.status === "ACTIVE").length}
+        issuedCredsCount={state.credentials.filter((c) => c.status === "ISSUED").length}
+        confirmedBatchesCount={state.batches.filter((b) => b.status === "CONFIRMED").length}
+        headerQuickCode={headerQuickCode}
+        onHeaderQuickCodeChange={setHeaderQuickCode}
+        onHeaderQuickSubmit={handleHeaderQuickSubmit}
+        onNavigatePublic={navigatePublic}
+        onOpenAuthGate={() => openAuthGate()}
+      />
+
+      <main className="site-main">
+        <div className="site-container">
+          <Outlet />
+        </div>
+      </main>
+
+      <PublicFooter
+        primaryChain={primaryChain}
+        onNavigatePublic={navigatePublic}
+        onOpenRoleGate={(chosenRole) => {
+          setRole(chosenRole);
+          openAuthGate();
+        }}
+      />
+    </>
+  );
+
+  const consoleShell = session ? (
+    <div className="console-shell">
+      <ConsoleSidebar
+        consolePage={consolePage}
+        role={role}
+        organizations={state.organizations}
+        selectedOrg={selectedOrg}
+        orgBatchesCount={orgBatches.length}
+        orgCredentialsCount={orgCredentials.length}
+        catalogCount={orgCourses.length + orgLearners.length}
+        eventsCount={state.events.length}
+        primaryChain={primaryChain}
+        onSelectConsolePage={navigateConsole}
+        onSelectOrganization={(nextOrgId) => {
+          setSelectedOrgId(nextOrgId);
+          const firstBatch = state.batches.find((b) => b.organizationId === nextOrgId);
+          setSelectedBatchId(firstBatch?.id ?? "");
+        }}
+        onSwitchRole={() => openAuthGate(location.pathname)}
+        onBackToPublic={() => navigatePublic("home")}
+      />
+
+      <div className="app-workspace">
+        <ConsoleTopbar
+          consolePage={consolePage}
+          selectedOrg={selectedOrg}
+          headerQuickCode={headerQuickCode}
+          onHeaderQuickCodeChange={setHeaderQuickCode}
+          onHeaderQuickSubmit={handleHeaderQuickSubmit}
+          onNavigateOverview={() => navigateConsole("overview")}
+        />
+
+        <main className="workspace-main">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  ) : (
+    <Navigate
+      to={`${LOGIN_ROUTE}?redirect=${encodeURIComponent(location.pathname)}`}
+      replace
+    />
+  );
+
+  const verifierElement = (
+    <PublicVerifierView
+      state={state}
+      verifierMode={verifierMode}
+      onVerifierModeChange={setVerifierMode}
+      lookupCode={lookupCode}
+      onLookupCodeChange={setLookupCode}
+      onRunCodeSearch={navigateToVerifyCode}
+      activePackage={activePackage}
+      inspectorJsonText={inspectorJsonText}
+      jsonParseError={jsonParseError}
+      uploadedFileName={uploadedFileName}
+      uploadedFileHash={uploadedFileHash}
+      verificationReport={verificationReport}
+      onOpenDetail={(credId) => setDetailCredentialId(credId)}
+      onCopyVerifyLink={(code) => void handleCopyVerifyLink(code)}
+      onInspectorTextChange={handleInspectorTextChange}
+      onJsonFileUpload={(ev) => void handleJsonFileUpload(ev)}
+      onAttachmentFileUpload={(ev) => void handleAttachmentFileUpload(ev)}
+      onClearAttachment={() => {
+        setUploadedFileName(null);
+        setUploadedFileHash(undefined);
+      }}
+    />
+  );
 
   return (
     <div className="site-root">
-      {surfaceMode === "public" && (
-        <>
-          <PublicHeader
-            publicPage={publicPage}
-            activeOrgsCount={state.organizations.filter((o) => o.status === "ACTIVE").length}
-            issuedCredsCount={state.credentials.filter((c) => c.status === "ISSUED").length}
-            confirmedBatchesCount={state.batches.filter((b) => b.status === "CONFIRMED").length}
-            headerQuickCode={headerQuickCode}
-            onHeaderQuickCodeChange={setHeaderQuickCode}
-            onHeaderQuickSubmit={handleHeaderQuickSubmit}
-            onNavigatePublic={setPublicPage}
-            onOpenAuthGate={() => setSurfaceMode("auth-gate")}
+      <Routes>
+        <Route element={publicShell}>
+          <Route
+            path={PUBLIC_ROUTES.home}
+            element={
+              <PublicHomeView
+                state={state}
+                lookupCode={lookupCode}
+                onLookupCodeChange={setLookupCode}
+                onQuickVerify={navigateToVerifyCode}
+                onSelectCredential={selectCredentialForVerify}
+                onOpenDetail={(credId) => setDetailCredentialId(credId)}
+                onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
+                onNavigatePublic={navigatePublic}
+                onOpenAuthGate={() => openAuthGate()}
+              />
+            }
           />
-
-          <main className="site-main">
-            <div className="site-container">
-              {publicPage === "home" && (
-                <PublicHomeView
-                  state={state}
-                  lookupCode={lookupCode}
-                  onLookupCodeChange={setLookupCode}
-                  onQuickVerify={(code) => {
-                    handleCodeSearch(code);
-                    setPublicPage("verifier");
-                  }}
-                  onSelectCredential={selectCredentialForVerify}
-                  onOpenDetail={(credId) => setDetailCredentialId(credId)}
-                  onNavigatePublic={setPublicPage}
-                  onOpenAuthGate={() => setSurfaceMode("auth-gate")}
-                />
-              )}
-
-              {publicPage === "verifier" && (
-                <PublicVerifierView
-                  state={state}
-                  verifierMode={verifierMode}
-                  onVerifierModeChange={setVerifierMode}
-                  lookupCode={lookupCode}
-                  onLookupCodeChange={setLookupCode}
-                  onRunCodeSearch={handleCodeSearch}
-                  activePackage={activePackage}
-                  inspectorJsonText={inspectorJsonText}
-                  jsonParseError={jsonParseError}
-                  uploadedFileName={uploadedFileName}
-                  uploadedFileHash={uploadedFileHash}
-                  verificationReport={verificationReport}
-                  onSelectCredential={selectCredentialForVerify}
-                  onOpenDetail={(credId) => setDetailCredentialId(credId)}
-                  onInspectorTextChange={handleInspectorTextChange}
-                  onJsonFileUpload={handleJsonFileUpload}
-                  onAttachmentFileUpload={handleAttachmentFileUpload}
-                  onClearAttachment={() => {
-                    setUploadedFileName(null);
-                    setUploadedFileHash(undefined);
-                  }}
-                />
-              )}
-
-              {publicPage === "directory" && (
-                <PublicDirectoryView
-                  state={state}
-                  onSelectCredential={selectCredentialForVerify}
-                  onOpenAuthGateForOrg={(orgId) => {
-                    setSelectedOrgId(orgId);
-                    setSurfaceMode("auth-gate");
-                  }}
-                />
-              )}
-
-              {publicPage === "standards" && <PublicStandardsView />}
-            </div>
-          </main>
-
-          <PublicFooter
-            primaryChain={primaryChain}
-            onNavigatePublic={setPublicPage}
-            onOpenRoleGate={(chosenRole) => {
-              setRole(chosenRole);
-              setSurfaceMode("auth-gate");
-            }}
+          <Route path={PUBLIC_ROUTES.verifier} element={verifierElement} />
+          <Route path="/verify/:code" element={verifierElement} />
+          <Route
+            path={PUBLIC_ROUTES.directory}
+            element={
+              <PublicDirectoryView
+                state={state}
+                onSelectCredential={selectCredentialForVerify}
+                onOpenAuthGateForOrg={(orgId) => {
+                  setSelectedOrgId(orgId);
+                  openAuthGate();
+                }}
+              />
+            }
           />
-        </>
-      )}
+          <Route path={PUBLIC_ROUTES.standards} element={<PublicStandardsView />} />
+        </Route>
 
-      {surfaceMode === "auth-gate" && (
-        <RoleSwitcherGateView
-          state={state}
-          selectedRole={role}
-          selectedOrgId={selectedOrgId}
-          onSelectRole={setRole}
-          onSelectOrgId={setSelectedOrgId}
-          onContinue={(chosenRole, chosenOrgId) =>
-            handleEnterConsoleWithRole(chosenRole, chosenOrgId)
-          }
-          onBackToPublic={() => setSurfaceMode("public")}
-        />
-      )}
-
-      {surfaceMode === "console" && (
-        <div className="console-shell">
-          <ConsoleSidebar
-            consolePage={consolePage}
-            role={role}
-            organizations={state.organizations}
-            selectedOrg={selectedOrg}
-            activeOrgWallet={activeOrgWallet}
-            orgBatchesCount={orgBatches.length}
-            orgCredentialsCount={orgCredentials.length}
-            catalogCount={orgCourses.length + orgLearners.length}
-            eventsCount={state.events.length}
-            primaryChain={primaryChain}
-            onSelectConsolePage={setConsolePage}
-            onSelectOrganization={(nextOrgId) => {
-              setSelectedOrgId(nextOrgId);
-              const firstBatch = state.batches.find((b) => b.organizationId === nextOrgId);
-              setSelectedBatchId(firstBatch?.id ?? "");
-            }}
-            onSwitchRole={() => setSurfaceMode("auth-gate")}
-            onBackToPublic={() => setSurfaceMode("public")}
-          />
-
-          <div className="app-workspace">
-            <ConsoleTopbar
-              consolePage={consolePage}
-              selectedOrg={selectedOrg}
-              headerQuickCode={headerQuickCode}
-              onHeaderQuickCodeChange={setHeaderQuickCode}
-              onHeaderQuickSubmit={handleHeaderQuickSubmit}
-              onNavigateOverview={() => setConsolePage("overview")}
+        <Route
+          path={LOGIN_ROUTE}
+          element={
+            <RoleSwitcherGateView
+              selectedRole={role}
+              isSubmitting={isLoggingIn}
+              redirectPath={redirectTarget}
+              onSelectRole={setRole}
+              onContinue={(chosenRole) => void handleEnterConsoleWithRole(chosenRole)}
+              onBackToPublic={() => navigatePublic("home")}
             />
+          }
+        />
 
-            <main className="workspace-main">
-              {(consolePage === "overview" ||
-                consolePage === "batches" ||
-                consolePage === "credentials" ||
-                consolePage === "catalog") &&
-                !selectedOrg && (
-                  <div className="panel-card">
-                    <span className="eyebrow">CHƯA CÓ ĐƠN VỊ ĐÀO TẠO TRONG HỆ THỐNG</span>
-                    <h2>Vui lòng đăng ký Tổ chức Đào tạo trước khi vận hành phát hành</h2>
-                    <p className="panel-desc">
-                      Hệ thống hiện đang ở trạng thái khởi tạo sạch (0 tổ chức, 0 khóa học, 0 lô
-                      chứng chỉ). Hãy chuyển sang mục <strong>Tổ chức &amp; Ví EVM (Admin)</strong>{" "}
-                      để đăng ký đơn vị đào tạo đầu tiên, kích hoạt trạng thái{" "}
-                      <code>ACTIVE</code> và cấp phép địa chỉ ví EVM phát hành.
-                    </p>
-                    <div className="button-row">
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={() => {
-                          setRole("SYSTEM_ADMIN");
-                          setConsolePage("admin");
-                        }}
-                      >
-                        Mở Quản trị Tổ chức & Ví EVM (UC-01) →
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-              {consolePage === "overview" && selectedOrg && (
+        <Route path="/console" element={consoleShell}>
+          <Route index element={<Navigate to={CONSOLE_ROUTES.overview} replace />} />
+          <Route
+            path="overview"
+            element={
+              selectedOrg ? (
                 <ConsoleOverviewView
                   role={role}
                   selectedOrg={selectedOrg}
-                  activeOrgWallet={activeOrgWallet}
                   orgCourses={orgCourses}
                   orgLearners={orgLearners}
                   orgBatches={orgBatches}
                   orgCredentials={orgCredentials}
-                  onNavigateConsole={setConsolePage}
+                  onNavigateConsole={navigateConsole}
                   onSelectBatch={(batchId) => {
                     setSelectedBatchId(batchId);
-                    setConsolePage("batches");
+                    navigateConsole("batches");
                   }}
                   onSelectCredential={selectCredentialForVerify}
                   onOpenDetail={(credId) => setDetailCredentialId(credId)}
                 />
-              )}
-
-              {(consolePage === "batches" ||
-                consolePage === "credentials" ||
-                consolePage === "catalog") &&
-                selectedOrg && (
-                  <IssuerPortal
-                    state={state}
-                    role={role}
-                    subTab={consolePage}
-                    onSubTabChange={(next) => setConsolePage(next)}
-                    selectedOrg={selectedOrg}
-                    orgCourses={orgCourses}
-                    orgLearners={orgLearners}
-                    orgBatches={orgBatches}
-                    selectedBatch={selectedBatch}
-                    selectedBatchEntries={selectedBatchEntries}
-                    orgCredentials={orgCredentials}
-                    onSelectBatch={setSelectedBatchId}
-                    onStateChange={setState}
-                    onNotify={showNotice}
-                    onOpenPublishModal={handleOpenPublishModal}
-                    onSelectCredentialForVerify={selectCredentialForVerify}
-                    onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
-                    onOpenRevokeModal={openRevokeModal}
-                    onOpenReissueModal={openReissueModal}
-                  />
-                )}
-
-              {consolePage === "admin" && (
-                <SystemAdminPortal
+              ) : (
+                emptyOrgCard
+              )
+            }
+          />
+          <Route
+            path="batches"
+            element={
+              selectedOrg ? (
+                <IssuerPortal
                   state={state}
                   role={role}
-                  onSwitchRole={() => setRole("SYSTEM_ADMIN")}
-                  onStateChange={(nextState, createdOrgId) => {
-                    setState(nextState);
-                    if (createdOrgId && !selectedOrgId) {
-                      setSelectedOrgId(createdOrgId);
-                    }
-                  }}
+                  subTab="batches"
+                  onSubTabChange={(next) => navigateConsole(next)}
+                  selectedOrg={selectedOrg}
+                  orgCourses={orgCourses}
+                  orgLearners={orgLearners}
+                  orgBatches={orgBatches}
+                  selectedBatch={selectedBatch}
+                  selectedBatchEntries={selectedBatchEntries}
+                  orgCredentials={orgCredentials}
+                  onSelectBatch={setSelectedBatchId}
+                  runAction={runAction}
                   onNotify={showNotice}
+                  onSelectCredentialForVerify={selectCredentialForVerify}
+                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
+                  onOpenRevokeModal={openRevokeModal}
+                  onOpenReissueModal={openReissueModal}
+                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
                 />
-              )}
+              ) : (
+                emptyOrgCard
+              )
+            }
+          />
+          <Route
+            path="credentials"
+            element={
+              selectedOrg ? (
+                <IssuerPortal
+                  state={state}
+                  role={role}
+                  subTab="credentials"
+                  onSubTabChange={(next) => navigateConsole(next)}
+                  selectedOrg={selectedOrg}
+                  orgCourses={orgCourses}
+                  orgLearners={orgLearners}
+                  orgBatches={orgBatches}
+                  selectedBatch={selectedBatch}
+                  selectedBatchEntries={selectedBatchEntries}
+                  orgCredentials={orgCredentials}
+                  onSelectBatch={setSelectedBatchId}
+                  runAction={runAction}
+                  onNotify={showNotice}
+                  onSelectCredentialForVerify={selectCredentialForVerify}
+                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
+                  onOpenRevokeModal={openRevokeModal}
+                  onOpenReissueModal={openReissueModal}
+                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
+                />
+              ) : (
+                emptyOrgCard
+              )
+            }
+          />
+          <Route
+            path="catalog"
+            element={
+              selectedOrg ? (
+                <IssuerPortal
+                  state={state}
+                  role={role}
+                  subTab="catalog"
+                  onSubTabChange={(next) => navigateConsole(next)}
+                  selectedOrg={selectedOrg}
+                  orgCourses={orgCourses}
+                  orgLearners={orgLearners}
+                  orgBatches={orgBatches}
+                  selectedBatch={selectedBatch}
+                  selectedBatchEntries={selectedBatchEntries}
+                  orgCredentials={orgCredentials}
+                  onSelectBatch={setSelectedBatchId}
+                  runAction={runAction}
+                  onNotify={showNotice}
+                  onSelectCredentialForVerify={selectCredentialForVerify}
+                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
+                  onOpenRevokeModal={openRevokeModal}
+                  onOpenReissueModal={openReissueModal}
+                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
+                />
+              ) : (
+                emptyOrgCard
+              )
+            }
+          />
+          <Route
+            path="admin"
+            element={
+              <SystemAdminPortal
+                state={state}
+                role={role}
+                runAction={runAction}
+                onSwitchToAdminGate={() => {
+                  setRole("SYSTEM_ADMIN");
+                  openAuthGate(CONSOLE_ROUTES.admin);
+                }}
+                onOrganizationCreated={(createdOrgId) => {
+                  if (!selectedOrgId) {
+                    setSelectedOrgId(createdOrgId);
+                  }
+                }}
+              />
+            }
+          />
+          <Route path="audit" element={<AuditTrailPortal state={state} />} />
+          <Route path="*" element={<Navigate to={CONSOLE_ROUTES.overview} replace />} />
+        </Route>
 
-              {consolePage === "events" && <AuditTrailPortal state={state} />}
-            </main>
-          </div>
-        </div>
-      )}
+        <Route path="*" element={<Navigate to={PUBLIC_ROUTES.home} replace />} />
+      </Routes>
 
       {detailCredential && (
         <CredentialDetailModal
           credential={detailCredential}
-          state={state}
           organizationName={getOrganizationName(detailCredential.organizationId)}
           onClose={() => setDetailCredentialId(null)}
           onSendToVerify={selectCredentialForVerify}
-        />
-      )}
-
-      {publishIntentModal && (
-        <PublishBatchModal
-          intent={publishIntentModal}
-          onClose={() => setPublishIntentModal(null)}
-          onSignAndSubmit={handleSignAndSubmitIntent}
+          onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
+          onCopyVerifyLink={(code) => void handleCopyVerifyLink(code)}
         />
       )}
 
@@ -668,7 +874,7 @@ export function App() {
           reasonText={revokeReasonText}
           onReasonChange={setRevokeReasonText}
           onClose={() => setRevokeTarget(null)}
-          onSubmit={handleConfirmRevoke}
+          onSubmit={(ev) => void handleConfirmRevoke(ev)}
         />
       )}
 
@@ -684,7 +890,7 @@ export function App() {
           onExpiresAtChange={setReissueExpiresAt}
           onReasonChange={setReissueReason}
           onClose={() => setReissueTarget(null)}
-          onSubmit={handleConfirmReissue}
+          onSubmit={(ev) => void handleConfirmReissue(ev)}
         />
       )}
 
