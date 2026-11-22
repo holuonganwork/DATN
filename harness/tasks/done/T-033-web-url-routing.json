@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "T-033",
+  "title": "Bổ sung URL Routing nhiều cấp (react-router-dom) cho project/apps/web",
+  "status": "done",
+  "priority": "high",
+  "objective": "Chuyển điều hướng của project/apps/web từ React state thuần sang URL routing nhiều cấp bằng react-router-dom (/, /verify/:code, /directory, /standards, /login, /console/*), bảo vệ route console bằng /login?redirect=..., đồng bộ link xác thực và thêm nút sao chép link.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/decisions/0005-web-api-integration.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/apps/web/",
+      "project/docs/decisions/0006-web-url-routing.md",
+      "harness/context/current-state.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-033-web-url-routing.md",
+      "harness/tasks/ready/T-033-web-url-routing.json",
+      "harness/tasks/done/T-033-web-url-routing.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "project/apps/api/",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-001",
+    "T-002",
+    "T-023",
+    "T-031",
+    "T-032"
+  ],
+  "preconditions": [
+    "GRILL-1: Cài react-router-dom (^6) cho project/apps/web.",
+    "GRILL-2: Áp dụng sơ đồ URL tiếng Anh chuẩn: /, /verify, /verify/:code, /directory, /standards, /login, /console/{overview,batches,credentials,catalog,admin,audit}.",
+    "GRILL-3: Truy cập /console/* khi chưa có phiên đăng nhập chuyển hướng sang /login?redirect=<encoded_console_path> và quay lại đúng trang sau khi đăng nhập; JWT giữ trong RAM, không dùng localStorage/sessionStorage.",
+    "GRILL-4: Đồng bộ URL /verify/:code khi tra cứu/chọn chứng chỉ, mở thẳng /verify/:code tự xác thực qua API, bổ sung nút Sao chép link xác thực trên Phôi và Verifier."
+  ],
+  "implementation_notes": [
+    "Thêm src/domain/routes.ts (mapping routes, resolvePublicPage, resolveConsolePage, sanitizeConsoleRedirect) và src/services/shareLink.ts (buildVerifyUrl, copyTextToClipboard).",
+    "Bọc BrowserRouter trong src/main.tsx và tái cấu trúc Routes + Outlet trong src/App.tsx, tránh inline component trong render.",
+    "Cập nhật CredentialDetailModal.tsx, PublicVerifierPage.tsx, RoleSwitcherGatePage.tsx, scripts/validate-web.mjs, README.md, ADR 0006 và current-state.md."
+  ],
+  "checklist": [
+    "Cài react-router-dom@^6 vào project/apps/web.",
+    "Tạo routes.ts và shareLink.ts; bọc BrowserRouter trong main.tsx.",
+    "Tái cấu trúc App.tsx dùng Routes/Navigate/Outlet và đồng bộ /verify/:code.",
+    "Bổ sung nút Sao chép link xác thực và hiển thị đường dẫn đích khi redirect login.",
+    "Cập nhật validate-web.mjs, README.md, ADR 0006, current-state.md và chạy kiểm tra build + browser walkthrough."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Các màn hình Public, Login và Console điều hướng qua URL nhiều cấp với react-router-dom, hỗ trợ Back/Forward và fallback route.",
+      "verification": "Kiểm tra build và walkthrough trình duyệt."
+    },
+    {
+      "id": "AC-2",
+      "description": "Truy cập /console/* khi chưa đăng nhập tự động redirect sang /login?redirect=... và quay lại đúng route đích sau khi đăng nhập.",
+      "verification": "Walkthrough trình duyệt trên /console/batches khi chưa đăng nhập."
+    },
+    {
+      "id": "AC-3",
+      "description": "Tra cứu hoặc mở trực tiếp /verify/:code tự gọi GET /v1/public/credentials/:code; F5 tại /verify/:code giữ đúng kết quả; có nút Sao chép link xác thực.",
+      "verification": "Walkthrough trình duyệt trên CredentialDetailModal và /verify/:code."
+    },
+    {
+      "id": "AC-4",
+      "description": "npm.cmd run build, node --check scripts/validate-web.mjs, node scripts/validate-web.mjs, git diff --check và harness doctor đều PASS.",
+      "verification": "Chạy toàn bộ validation_commands trong harness và harness doctor."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "syntax-check",
+      "command": "node --check scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "deliverables": [
+    "Tuyến đường URL nhiều cấp qua react-router-dom trong project/apps/web/src/.",
+    "Module routes.ts và shareLink.ts kèm nút sao chép link xác thực trên Phôi/Verifier.",
+    "Cập nhật scripts/validate-web.mjs, README.md, project/docs/decisions/0006-web-url-routing.md và harness/context/current-state.md."
+  ],
+  "out_of_scope": [
+    "Chỉnh sửa mã nguồn trong project/apps/api/.",
+    "Lưu JWT vào localStorage hoặc sessionStorage.",
+    "Tích hợp smart contract on-chain hoặc tạo QR ảnh SVG mới (T-009)."
+  ],
+  "risks": [
+    "Đồng bộ /verify/:code hai chiều giữa URL param và textarea Inspector có thể gây vòng lặp nếu không dùng ref guard.",
+    "Vite dev server đang chạy sẵn trước khi cài package mới có thể cần khởi động lại để nhận react-router-dom."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "manual_validation_required": false,
+  "completed_at": "2026-11-22T09:50:36.039Z"
+}

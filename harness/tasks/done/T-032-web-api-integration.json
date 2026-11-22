@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "id": "T-032",
+  "title": "Nối Frontend project/apps/web vào Backend off-chain project/apps/api (bỏ localStorage)",
+  "status": "done",
+  "priority": "high",
+  "objective": "Kết nối project/apps/web vào Backend REST API tại project/apps/api, loại bỏ hoàn toàn lưu trữ AppState trong localStorage và logic nghiệp vụ cục bộ ở client, chuyển toàn bộ CRUD, batch workflow, thu hồi/cấp lại và xác thực công khai sang Backend.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/api-contract.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/apps/web/",
+      "project/docs/decisions/0005-web-api-integration.md",
+      "project/docs/api-contract.md",
+      "harness/context/current-state.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-032-web-api-integration.md",
+      "harness/tasks/ready/T-032-web-api-integration.json",
+      "harness/tasks/done/T-032-web-api-integration.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "project/apps/api/",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-001",
+    "T-002",
+    "T-023",
+    "T-031"
+  ],
+  "preconditions": [
+    "GRILL-1: Nối project/apps/web vào API project/apps/api có sẵn, bỏ lưu AppState vào localStorage; không chỉnh sửa project/apps/api.",
+    "GRILL-2: Giữ màn chọn vai trò (RoleSwitcherGatePage), tự gọi POST /v1/auth/login bằng tài khoản demo đã seed tương ứng vai trò và lưu JWT trong RAM.",
+    "GRILL-3: Tạm ẩn/vô hiệu hóa phần quản lý ví ở Frontend và ghi chú cấu hình ở giai đoạn on-chain (T-004/T-005).",
+    "GRILL-4: Chuyển toàn bộ việc xác thực công khai sang Backend (GET /v1/public/credentials/:code, POST /v1/verifications), Frontend chỉ hiển thị kết quả.",
+    "GRILL-5: Chạy db:migrate và db:seed -- --demo trên PostgreSQL local."
+  ],
+  "implementation_notes": [
+    "Thêm src/vite-env.d.ts, src/services/apiClient.ts, src/services/demoAccounts.ts và src/services/api.ts.",
+    "Đồng bộ src/domain/types.ts và src/domain/state.ts với response shape của project/apps/api; thêm RunAction và PublicCredentialSummary.",
+    "Xóa workspaceStorage.ts, các domain module nghiệp vụ/crypto/merkle/verifier cục bộ và PublishBatchModal.tsx.",
+    "Cập nhật App.tsx, pages/, features/, components/, styles/verifier.css (trạng thái SKIPPED) và validate-web.mjs."
+  ],
+  "checklist": [
+    "Chạy db:migrate, db:seed -- --demo và khởi động API dev trong cửa sổ hiển thị.",
+    "Triển khai tầng API client và chuyển toàn bộ luồng sang gọi Backend.",
+    "Xóa localStorage state và logic nghiệp vụ client cũ; ẩn quản lý ví sang pha on-chain.",
+    "Cập nhật validate-web.mjs, README.md, ADR 0005 và current-state.md.",
+    "Chạy build-web, validate-web, diff-check, harness doctor, smoke API và browser walkthrough."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Frontend kết nối đầy đủ tới REST API của project/apps/api cho đăng nhập vai trò demo, CRUD danh mục, quy trình batch off-chain, thu hồi/cấp lại với Idempotency-Key, audit và xác thực công khai.",
+      "verification": "Smoke API và walkthrough tương tác trên trình duyệt."
+    },
+    {
+      "id": "AC-2",
+      "description": "Không còn sử dụng localStorage để lưu AppState và đã gỡ bỏ toàn bộ module nghiệp vụ/crypto cục bộ và quản lý ví chưa có ở Backend.",
+      "verification": "Grep mã nguồn src/ và script validate-web.mjs."
+    },
+    {
+      "id": "AC-3",
+      "description": "project/apps/web/scripts/validate-web.mjs, project/apps/web/README.md, project/docs/decisions/0005-web-api-integration.md và harness/context/current-state.md được cập nhật đồng bộ.",
+      "verification": "Kiểm tra file và chạy node scripts/validate-web.mjs."
+    },
+    {
+      "id": "AC-4",
+      "description": "npm.cmd run build, node --check scripts/validate-web.mjs, node scripts/validate-web.mjs, git diff --check và harness doctor đều PASS.",
+      "verification": "Chạy toàn bộ validation_commands trong harness và harness doctor."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "syntax-check",
+      "command": "node --check scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "deliverables": [
+    "Lớp dịch vụ API (apiClient.ts, demoAccounts.ts, api.ts) và tích hợp toàn bộ UI trong project/apps/web/src/.",
+    "Xóa workspaceStorage.ts và các file logic nghiệp vụ/mật mã cục bộ cũ.",
+    "Cập nhật scripts/validate-web.mjs, README.md, project/docs/decisions/0005-web-api-integration.md và harness/context/current-state.md."
+  ],
+  "out_of_scope": [
+    "Chỉnh sửa mã nguồn trong project/apps/api/.",
+    "Bổ sung model/API ví EVM hay tích hợp smart contract on-chain.",
+    "Cài đặt dependency npm mới hoặc thêm thư viện router/state."
+  ],
+  "risks": [
+    "DTO validation của NestJS bật forbidNonWhitelisted nên gửi thiếu/thừa field sẽ gây lỗi 400.",
+    "Throttler trên /auth/login (20 req/phút) và /verifications (60 req/phút) có thể chặn nếu UI gọi quá dày."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "manual_validation_required": false,
+  "completed_at": "2026-11-22T09:20:03.850Z"
+}

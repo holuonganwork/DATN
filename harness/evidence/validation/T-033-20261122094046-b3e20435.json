@@ -1,0 +1,73 @@
+{
+  "run_id": "20261122094046-b3e20435",
+  "task_id": "T-033",
+  "ok": true,
+  "manual_required": false,
+  "changed_files": [
+    "harness/context/current-state.md",
+    "project/apps/web/README.md",
+    "project/apps/web/package-lock.json",
+    "project/apps/web/package.json",
+    "project/apps/web/scripts/validate-web.mjs",
+    "project/apps/web/src/App.tsx",
+    "project/apps/web/src/components/modals/CredentialDetailModal.tsx",
+    "project/apps/web/src/domain/index.ts",
+    "project/apps/web/src/domain/routes.ts",
+    "project/apps/web/src/domain/types.ts",
+    "project/apps/web/src/main.tsx",
+    "project/apps/web/src/pages/auth/RoleSwitcherGatePage.tsx",
+    "project/apps/web/src/pages/public/PublicVerifierPage.tsx",
+    "project/apps/web/src/services/index.ts",
+    "project/apps/web/src/services/shareLink.ts",
+    "project/docs/decisions/0006-web-url-routing.md"
+  ],
+  "checks": [
+    {
+      "name": "task_schema",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "scope",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "name": "secrets",
+      "ok": true,
+      "findings": []
+    },
+    {
+      "name": "quality",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "name": "commands",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "event_log",
+      "ok": true,
+      "errors": [],
+      "count": 18
+    }
+  ],
+  "browser_walkthrough": {
+    "origin": "http://localhost:5173",
+    "publicNavigationAndBack": true,
+    "consoleGuardRedirectToLogin": "/login?redirect=%2Fconsole%2Fbatches",
+    "postLoginRedirectBack": "/console/batches",
+    "testedCredentialCode": "CERT-JJ8H-4DW9",
+    "copyVerifyLinkToast": true,
+    "directVerifyRouteAndReload": true,
+    "fallbackToHome": true,
+    "consoleErrors": 0,
+    "httpFailures": 0
+  }
+}
