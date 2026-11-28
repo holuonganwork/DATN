@@ -52,6 +52,7 @@ const requiredFiles = [
   "src/services/api.ts",
   "src/services/demoAccounts.ts",
   "src/services/shareLink.ts",
+  "src/pages/auth/LoginPage.tsx",
   "src/styles/index.css",
   "README.md",
 ];
@@ -67,6 +68,7 @@ for (const legacyFile of [
   "src/storage.ts",
   "src/styles.css",
   "src/services/workspaceStorage.ts",
+  "src/pages/auth/RoleSwitcherGatePage.tsx",
 ]) {
   if (fs.existsSync(path.join(webRoot, legacyFile))) {
     throw new Error(`Legacy local/monolith file must be removed: ${legacyFile}`);
@@ -130,7 +132,7 @@ const requiredMarkers = [
   "PublicVerifierView",
   "PublicDirectoryView",
   "PublicStandardsView",
-  "RoleSwitcherGateView",
+  "LoginPage",
   "ConsoleOverviewView",
   "IssuerPortal",
   "SystemAdminPortal",
@@ -140,6 +142,10 @@ const requiredMarkers = [
   "toast-popup-card",
   "apiRequest",
   "/auth/login",
+  "/auth/logout",
+  "/auth/me",
+  'credentials: "include"',
+  "canAccessConsolePage",
   "/public/credentials/",
   "/verifications",
   "Idempotency-Key",
@@ -158,8 +164,8 @@ for (const marker of requiredMarkers) {
   }
 }
 
-if (runtimeSource.includes("localStorage")) {
-  throw new Error("Business state must come from apps/api, not localStorage");
+if (runtimeSource.includes("localStorage") || runtimeSource.includes("sessionStorage")) {
+  throw new Error("Business state and auth session must not be stored in localStorage or sessionStorage");
 }
 
 const requiredThemeTokens = [

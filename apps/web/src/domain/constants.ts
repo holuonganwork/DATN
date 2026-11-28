@@ -86,7 +86,7 @@ export const roleDescriptions: Record<UserRole, string> = {
   ISSUER_OPERATOR:
     "Quản lý danh mục khóa học, hồ sơ học viên, khởi tạo lô chứng chỉ và chạy kiểm tra tính hợp lệ dữ liệu (UC-02, UC-03).",
   ISSUER_APPROVER:
-    "Phê duyệt lô phát hành, đóng băng cây Merkle, ký số bằng ví EVM của đơn vị, thu hồi và cấp lại chứng chỉ (UC-04 → UC-08).",
+    "Phê duyệt lô phát hành, đóng băng cây Merkle, ký số bằng ví EVM của đơn vị, thu hồi và cấp lại chứng chỉ (UC-04 → UC-09).",
   SYSTEM_ADMIN:
     "Đăng ký tổ chức đào tạo mới, phê duyệt trạng thái hoạt động và cấp phép địa chỉ ví EVM phát hành trên hợp đồng thông minh (UC-01).",
   AUDITOR:

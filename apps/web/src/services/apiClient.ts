@@ -1,10 +1,10 @@
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/v1";
 
-let authToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 
-export const setAuthToken = (token: string | null): void => {
-  authToken = token;
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler;
 };
 
 export class ApiError extends Error {
@@ -23,6 +23,7 @@ interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   idempotencyKey?: string;
+  skipUnauthorizedHandler?: boolean;
 }
 
 interface ApiResponseBody<T> {
@@ -37,15 +38,12 @@ interface ApiResponseBody<T> {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, idempotencyKey } = options;
+  const { method = "GET", body, idempotencyKey, skipUnauthorizedHandler = false } = options;
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
-  }
-  if (authToken) {
-    headers.Authorization = `Bearer ${authToken}`;
   }
   if (idempotencyKey) {
     headers["Idempotency-Key"] = idempotencyKey;
@@ -56,6 +54,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
+      credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -74,6 +73,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !skipUnauthorizedHandler) {
+      unauthorizedHandler?.();
+    }
     const baseMessage = payload.error?.message ?? `Yêu cầu API thất bại (HTTP ${response.status}).`;
     const validationErrors = payload.error?.details?.validationErrors;
     const fullMessage =

@@ -30,7 +30,7 @@ export class JwtAuthGuard extends AuthGuard("jwt") {
       throw new AppError(
         HttpStatus.UNAUTHORIZED,
         ERROR_CODES.UNAUTHORIZED,
-        "Yêu cầu xác thực hợp lệ (JWT Bearer token)",
+        "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
       );
     }
     return user;

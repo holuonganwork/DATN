@@ -1,5 +1,6 @@
 import {
   batchStatusLabels,
+  canAccessConsolePage,
   credentialStatusLabels,
   roleLabels,
   type AppState,
@@ -34,6 +35,12 @@ export function ConsoleOverviewView({
   onSelectCredential,
   onOpenDetail,
 }: ConsoleOverviewViewProps) {
+  const canCatalog = canAccessConsolePage(role, "catalog");
+  const canBatches = canAccessConsolePage(role, "batches");
+  const canCredentials = canAccessConsolePage(role, "credentials");
+  const canAdmin = canAccessConsolePage(role, "admin");
+  const canEvents = canAccessConsolePage(role, "events");
+
   return (
     <div className="page-stack">
       <div className="page-title-bar">
@@ -44,20 +51,42 @@ export function ConsoleOverviewView({
           </h1>
         </div>
         <div className="button-row">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => onNavigateConsole("catalog")}
-          >
-            + Khóa học & Học viên
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => onNavigateConsole("batches")}
-          >
-            Quản lý Lô phát hành →
-          </button>
+          {canCatalog && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => onNavigateConsole("catalog")}
+            >
+              + Khóa học & Học viên
+            </button>
+          )}
+          {canBatches && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => onNavigateConsole("batches")}
+            >
+              Quản lý Lô phát hành →
+            </button>
+          )}
+          {canAdmin && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => onNavigateConsole("admin")}
+            >
+              Quản trị Tổ chức →
+            </button>
+          )}
+          {canEvents && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => onNavigateConsole("events")}
+            >
+              Nhật ký Kiểm toán →
+            </button>
+          )}
         </div>
       </div>
 
@@ -101,13 +130,15 @@ export function ConsoleOverviewView({
               <span className="eyebrow">DANH SÁCH LÔ PHÁT HÀNH GẦN ĐÂY</span>
               <h2>Trạng thái Đường ống Lô Chứng chỉ (Batches)</h2>
             </div>
-            <button
-              type="button"
-              className="btn-secondary btn-xs"
-              onClick={() => onNavigateConsole("batches")}
-            >
-              Mở tất cả lô →
-            </button>
+            {canBatches && (
+              <button
+                type="button"
+                className="btn-secondary btn-xs"
+                onClick={() => onNavigateConsole("batches")}
+              >
+                Mở tất cả lô →
+              </button>
+            )}
           </div>
 
           <table className="data-table">
@@ -157,13 +188,17 @@ export function ConsoleOverviewView({
                       </span>
                     </td>
                     <td className="text-right">
-                      <button
-                        type="button"
-                        className="btn-secondary btn-xs"
-                        onClick={() => onSelectBatch(batch.id)}
-                      >
-                        Mở lô →
-                      </button>
+                      {canBatches ? (
+                        <button
+                          type="button"
+                          className="btn-secondary btn-xs"
+                          onClick={() => onSelectBatch(batch.id)}
+                        >
+                          Mở lô →
+                        </button>
+                      ) : (
+                        <span className="cell-sub">Chỉ xem</span>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -178,13 +213,15 @@ export function ConsoleOverviewView({
               <span className="eyebrow">CHỨNG CHỈ MỚI PHÁT HÀNH CỦA ĐƠN VỊ</span>
               <h2>Sổ Chứng chỉ ({selectedOrg.code})</h2>
             </div>
-            <button
-              type="button"
-              className="btn-secondary btn-xs"
-              onClick={() => onNavigateConsole("credentials")}
-            >
-              Mở Sổ Chứng chỉ →
-            </button>
+            {canCredentials && (
+              <button
+                type="button"
+                className="btn-secondary btn-xs"
+                onClick={() => onNavigateConsole("credentials")}
+              >
+                Mở Sổ Chứng chỉ →
+              </button>
+            )}
           </div>
 
           <table className="data-table">

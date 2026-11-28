@@ -5,7 +5,7 @@
 ## 1. Hệ thống thiết kế (`DESIGN.md`) & Nhận diện Thương hiệu
 - **Logo thương hiệu**: Đặt tại `public/logo.svg` (biểu tượng vector **Azure 3-Layer Isometric Monolith** nền trong suốt theo bảng màu Academic Azure), được tích hợp làm favicon, thanh Header, Sidebar, màn hình Đăng nhập, thẻ `Cryptographic Anchor` và con dấu trên phôi chứng chỉ.
 - **Chuẩn thiết kế**: Tuân thủ `DESIGN.md` theo phong cách **Academic Azure · Bright Marine 1D Light-Only** (từ `VoltAgent/awesome-design-md`).
-- **Nguồn dữ liệu thực từ Backend**: Toàn bộ dữ liệu nghiệp vụ (`organizations`, `courses`, `learners`, `batches`, `credentials`, `events`) được nạp trực tiếp qua HTTP từ `project/apps/api` (PostgreSQL). Không lưu dữ liệu nghiệp vụ vào `localStorage` hay `sessionStorage`; JWT token phiên làm việc chỉ giữ trong bộ nhớ RAM.
+- **Nguồn dữ liệu & phiên thực từ Backend**: Toàn bộ dữ liệu nghiệp vụ (`organizations`, `courses`, `learners`, `batches`, `credentials`, `events`) được nạp trực tiếp qua HTTP từ `project/apps/api` (PostgreSQL). Phiên đăng nhập dùng **HttpOnly Cookie** (`credentials: "include"` + khôi phục qua `GET /v1/auth/me`), hoàn toàn không lưu token hay dữ liệu vào `localStorage` hoặc `sessionStorage`.
 
 ## 2. Sơ đồ URL Routing (`react-router-dom`)
 
@@ -15,7 +15,7 @@
 | Public | `/verify`, `/verify/:code` | `PublicVerifierView` — Cổng xác thực độc lập (mở `/verify/:code` tự gọi API và có nút sao chép link xác thực) |
 | Public | `/directory` | `PublicDirectoryView` — Danh bạ đơn vị đào tạo |
 | Public | `/standards` | `PublicStandardsView` — Chuẩn kỹ thuật & mật mã |
-| Auth Gate | `/login` | `RoleSwitcherGateView` — Chọn vai trò demo & tự đăng nhập (`?redirect=/console/...` tự quay lại sau khi đăng nhập) |
+| Auth Gate | `/login` | `LoginPage` — Form đăng nhập Email & Mật khẩu thật (kèm khối điền nhanh demo chỉ hiển thị ở DEV; `?redirect=/console/...` tự quay lại nếu đúng quyền RBAC) |
 | Console | `/console/overview` | `ConsoleOverviewView` — Tổng quan đơn vị |
 | Console | `/console/batches` | `IssuerBatchesTab` — Đường ống phát hành lô |
 | Console | `/console/credentials` | `IssuerCredentialsTab` — Sổ chứng chỉ, tải `.json`, thu hồi, cấp lại |

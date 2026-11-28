@@ -8,6 +8,7 @@ import { ERROR_CODES } from "../../common/errors/error-codes";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { LoginDto } from "./dto/login.dto";
+import type { JwtPayload } from "./jwt.strategy";
 
 @Injectable()
 export class AuthService {
@@ -132,5 +133,36 @@ export class AuthService {
           }
         : null,
     };
+  }
+
+  async logout(rawToken: string | null, correlationId: string): Promise<{ loggedOut: true }> {
+    if (!rawToken) {
+      return { loggedOut: true };
+    }
+
+    try {
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(rawToken);
+      const user = payload.sub
+        ? await this.prisma.user.findUnique({ where: { id: payload.sub } })
+        : null;
+      if (user) {
+        await this.auditService.record(this.prisma, {
+          actorUserId: user.id,
+          actorRole: user.role,
+          actorName: user.displayName,
+          organizationId: user.organizationId,
+          action: "USER_LOGGED_OUT",
+          aggregateType: "USER",
+          aggregateId: user.id,
+          correlationId,
+          detail: `Đăng xuất khỏi hệ thống (${user.role})`,
+          metadata: { role: user.role },
+        });
+      }
+    } catch {
+      return { loggedOut: true };
+    }
+
+    return { loggedOut: true };
   }
 }

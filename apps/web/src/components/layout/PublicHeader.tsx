@@ -1,9 +1,10 @@
 import type { FormEvent } from "react";
-import { publicPageLabels, type PublicPage } from "../../domain";
+import { publicPageLabels, type PublicPage, type SessionUser } from "../../domain";
 import { BrandLogo } from "../ui/BrandLogo";
 
 interface PublicHeaderProps {
   publicPage: PublicPage;
+  session: SessionUser | null;
   activeOrgsCount: number;
   issuedCredsCount: number;
   confirmedBatchesCount: number;
@@ -16,6 +17,7 @@ interface PublicHeaderProps {
 
 export function PublicHeader({
   publicPage,
+  session,
   activeOrgsCount,
   issuedCredsCount,
   confirmedBatchesCount,
@@ -96,7 +98,7 @@ export function PublicHeader({
               className="btn-primary header-portal-cta"
               onClick={onOpenAuthGate}
             >
-              Cổng Quản lý / Đăng nhập →
+              {session ? "Vào Bảng điều khiển →" : "Cổng Quản lý / Đăng nhập →"}
             </button>
           </div>
         </div>

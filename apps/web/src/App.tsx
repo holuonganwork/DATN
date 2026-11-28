@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Navigate,
   Outlet,
@@ -15,13 +23,17 @@ import { PublicHeader } from "./components/layout/PublicHeader";
 import { CredentialDetailModal } from "./components/modals/CredentialDetailModal";
 import { ReissueCredentialModal } from "./components/modals/ReissueCredentialModal";
 import { RevokeCredentialModal } from "./components/modals/RevokeCredentialModal";
+import { BrandLogo } from "./components/ui/BrandLogo";
 import { ToastViewport } from "./components/ui/ToastViewport";
 import {
+  canAccessConsolePage,
   CONSOLE_ROUTES,
   createInitialState,
+  getDefaultConsoleRoute,
   LOGIN_ROUTE,
   PUBLIC_ROUTES,
   resolveConsolePage,
+  resolvePostLoginRoute,
   resolvePublicPage,
   roleLabels,
   sanitizeConsoleRedirect,
@@ -35,14 +47,13 @@ import {
   type PublicPage,
   type RunAction,
   type SessionUser,
-  type UserRole,
   type VerificationReport,
   type VerifierMode,
 } from "./domain";
 import { SystemAdminPortal } from "./features/admin/SystemAdminPortal";
 import { AuditTrailPortal } from "./features/audit/AuditTrailPortal";
 import { IssuerPortal } from "./features/issuer/IssuerPortal";
-import { RoleSwitcherGateView } from "./pages/auth/RoleSwitcherGatePage";
+import { LoginPage } from "./pages/auth/LoginPage";
 import { ConsoleOverviewView } from "./pages/console/ConsoleOverviewPage";
 import { PublicDirectoryView } from "./pages/public/PublicDirectoryPage";
 import { PublicHomeView } from "./pages/public/PublicHomePage";
@@ -53,14 +64,15 @@ import {
   buildVerifyUrl,
   computeFileSha256Hex,
   copyTextToClipboard,
-  DEMO_ACCOUNTS,
   downloadCredentialPackageJson,
   getCredentialPackage,
+  getMe,
   loadWorkspace,
   login,
+  logout,
   reissueCredential,
   revokeCredential,
-  setAuthToken,
+  setUnauthorizedHandler,
   shortHash,
   verifyByCode,
   verifyPackage,
@@ -84,9 +96,11 @@ export function App() {
 
   const [state, setState] = useState<AppState>(() => createInitialState());
   const [session, setSession] = useState<SessionUser | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  const [role, setRole] = useState<UserRole>("ISSUER_APPROVER");
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [selectedBatchId, setSelectedBatchId] = useState<string>("");
   const [notice, setNotice] = useState<NoticeBanner | null>(null);
@@ -97,6 +111,8 @@ export function App() {
   });
   const inspectorTimerRef = useRef<number | null>(null);
   const lastRouteCodeRef = useRef<string | null>(null);
+  const pathnameRef = useRef<string>(location.pathname);
+  pathnameRef.current = location.pathname;
   const [headerQuickCode, setHeaderQuickCode] = useState<string>("");
 
   const [verifierMode, setVerifierMode] = useState<VerifierMode>("lookup");
@@ -135,9 +151,18 @@ export function App() {
   }
 
   function openAuthGate(redirectPath?: string) {
+    setAuthError(null);
     navigate(
       redirectPath ? `${LOGIN_ROUTE}?redirect=${encodeURIComponent(redirectPath)}` : LOGIN_ROUTE,
     );
+  }
+
+  function openPortal() {
+    if (session) {
+      navigate(getDefaultConsoleRoute(session.role));
+      return;
+    }
+    openAuthGate();
   }
 
   async function refreshWorkspace(targetUser: SessionUser | null = session): Promise<void> {
@@ -152,8 +177,44 @@ export function App() {
   }
 
   useEffect(() => {
-    void refreshWorkspace(null);
+    let active = true;
+
+    setUnauthorizedHandler(() => {
+      if (!active) return;
+      setSession(null);
+      setSelectedOrgId("");
+      setSelectedBatchId("");
+      void refreshWorkspace(null);
+      showNotice("warning", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+      const currentPath = pathnameRef.current;
+      if (currentPath.startsWith("/console")) {
+        navigate(`${LOGIN_ROUTE}?redirect=${encodeURIComponent(currentPath)}`, { replace: true });
+      }
+    });
+
+    async function bootstrapAuth() {
+      try {
+        const me = await getMe();
+        if (!active) return;
+        setSession(me);
+        setSelectedOrgId(me.organizationId ?? "");
+        await refreshWorkspace(me);
+      } catch {
+        if (!active) return;
+        setSession(null);
+        await refreshWorkspace(null);
+      } finally {
+        if (active) {
+          setIsAuthChecking(false);
+        }
+      }
+    }
+
+    void bootstrapAuth();
+
     return () => {
+      active = false;
+      setUnauthorizedHandler(null);
       if (inspectorTimerRef.current !== null) {
         window.clearTimeout(inspectorTimerRef.current);
       }
@@ -455,38 +516,45 @@ export function App() {
     }
   }
 
-  async function handleEnterConsoleWithRole(nextRole: UserRole): Promise<void> {
+  async function handleLoginSubmit(credentials: { email: string; password: string }): Promise<void> {
     setIsLoggingIn(true);
+    setAuthError(null);
     try {
-      const res = await login(DEMO_ACCOUNTS[nextRole]);
-      setAuthToken(res.accessToken);
+      const res = await login(credentials);
       setSession(res.user);
-      setRole(res.user.role);
       setSelectedOrgId(res.user.organizationId ?? "");
       setSelectedBatchId("");
       await refreshWorkspace(res.user);
-      const defaultRoute =
-        res.user.role === "SYSTEM_ADMIN"
-          ? CONSOLE_ROUTES.admin
-          : res.user.role === "AUDITOR"
-            ? CONSOLE_ROUTES.events
-            : CONSOLE_ROUTES.overview;
-      navigate(redirectTarget ?? defaultRoute, { replace: true });
+      navigate(resolvePostLoginRoute(res.user.role, redirectTarget), { replace: true });
       showNotice(
         "success",
         `Đã đăng nhập ${res.user.displayName} (${roleLabels[res.user.role]}).`,
       );
     } catch (error) {
-      setAuthToken(null);
       setSession(null);
       const message =
         error instanceof Error ? error.message : "Đăng nhập Backend API thất bại.";
-      showNotice(
-        "danger",
-        `${message} (Hãy chạy npm run db:seed -- --demo trong project/apps/api)`,
-      );
+      setAuthError(message);
     } finally {
       setIsLoggingIn(false);
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      // Vẫn xóa trạng thái phiên phía client nếu mạng gián đoạn để tránh kẹt giao diện
+    } finally {
+      setSession(null);
+      setSelectedOrgId("");
+      setSelectedBatchId("");
+      setAuthError(null);
+      setIsLoggingOut(false);
+      await refreshWorkspace(null);
+      showNotice("success", "Đã đăng xuất khỏi hệ thống.");
+      navigate(LOGIN_ROUTE, { replace: true });
     }
   }
 
@@ -538,26 +606,44 @@ export function App() {
     await handleCodeSearch(reissued.code);
   }
 
+  const authLoadingScreen = (
+    <div className="auth-gate-screen">
+      <main className="auth-gate-main">
+        <div className="auth-gate-card auth-loading-card">
+          <BrandLogo size={48} />
+          <span className="eyebrow">KHÔI PHỤC PHIÊN LÀM VIỆC</span>
+          <h2>Đang kiểm tra phiên đăng nhập...</h2>
+        </div>
+      </main>
+    </div>
+  );
+
   const emptyOrgCard = (
     <div className="panel-card">
       <span className="eyebrow">CHƯA CÓ ĐƠN VỊ ĐÀO TẠO TRONG HỆ THỐNG</span>
       <h2>Vui lòng đăng ký Tổ chức Đào tạo trước khi vận hành phát hành</h2>
       <p className="panel-desc">
-        Hiện chưa có tổ chức nào khả dụng cho phiên này. Hãy chuyển sang vai trò{" "}
-        <strong>Quản trị Hệ thống (SYSTEM_ADMIN)</strong> để đăng ký và kích hoạt đơn vị đào tạo
-        đầu tiên.
+        Hiện chưa có tổ chức nào khả dụng cho phiên này. Hãy liên hệ{" "}
+        <strong>Quản trị Hệ thống (SYSTEM_ADMIN)</strong> để đăng ký và kích hoạt đơn vị đào tạo.
       </p>
       <div className="button-row">
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            setRole("SYSTEM_ADMIN");
-            openAuthGate(CONSOLE_ROUTES.admin);
-          }}
-        >
-          Đăng nhập Quản trị Tổ chức (UC-01) →
-        </button>
+        {session?.role === "SYSTEM_ADMIN" ? (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => navigateConsole("admin")}
+          >
+            Đi tới Quản trị Tổ chức (UC-01) →
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigatePublic("home")}
+          >
+            ← Về Website Công khai
+          </button>
+        )}
       </div>
     </div>
   );
@@ -566,6 +652,7 @@ export function App() {
     <>
       <PublicHeader
         publicPage={publicPage}
+        session={session}
         activeOrgsCount={state.organizations.filter((o) => o.status === "ACTIVE").length}
         issuedCredsCount={state.credentials.filter((c) => c.status === "ISSUED").length}
         confirmedBatchesCount={state.batches.filter((b) => b.status === "CONFIRMED").length}
@@ -573,7 +660,7 @@ export function App() {
         onHeaderQuickCodeChange={setHeaderQuickCode}
         onHeaderQuickSubmit={handleHeaderQuickSubmit}
         onNavigatePublic={navigatePublic}
-        onOpenAuthGate={() => openAuthGate()}
+        onOpenAuthGate={openPortal}
       />
 
       <main className="site-main">
@@ -585,19 +672,19 @@ export function App() {
       <PublicFooter
         primaryChain={primaryChain}
         onNavigatePublic={navigatePublic}
-        onOpenRoleGate={(chosenRole) => {
-          setRole(chosenRole);
-          openAuthGate();
-        }}
+        onOpenPortal={openPortal}
       />
     </>
   );
 
-  const consoleShell = session ? (
+  const consoleShell = isAuthChecking ? (
+    authLoadingScreen
+  ) : session ? (
     <div className="console-shell">
       <ConsoleSidebar
         consolePage={consolePage}
-        role={role}
+        session={session}
+        isLoggingOut={isLoggingOut}
         organizations={state.organizations}
         selectedOrg={selectedOrg}
         orgBatchesCount={orgBatches.length}
@@ -611,7 +698,7 @@ export function App() {
           const firstBatch = state.batches.find((b) => b.organizationId === nextOrgId);
           setSelectedBatchId(firstBatch?.id ?? "");
         }}
-        onSwitchRole={() => openAuthGate(location.pathname)}
+        onLogout={() => void handleLogout()}
         onBackToPublic={() => navigatePublic("home")}
       />
 
@@ -636,6 +723,16 @@ export function App() {
       replace
     />
   );
+
+  function guardConsolePage(page: ConsolePage, element: ReactNode): ReactNode {
+    if (!session) {
+      return null;
+    }
+    if (!canAccessConsolePage(session.role, page)) {
+      return <Navigate to={getDefaultConsoleRoute(session.role)} replace />;
+    }
+    return element;
+  }
 
   const verifierElement = (
     <PublicVerifierView
@@ -679,7 +776,7 @@ export function App() {
                 onOpenDetail={(credId) => setDetailCredentialId(credId)}
                 onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
                 onNavigatePublic={navigatePublic}
-                onOpenAuthGate={() => openAuthGate()}
+                onOpenAuthGate={openPortal}
               />
             }
           />
@@ -693,7 +790,7 @@ export function App() {
                 onSelectCredential={selectCredentialForVerify}
                 onOpenAuthGateForOrg={(orgId) => {
                   setSelectedOrgId(orgId);
-                  openAuthGate();
+                  openPortal();
                 }}
               />
             }
@@ -704,25 +801,40 @@ export function App() {
         <Route
           path={LOGIN_ROUTE}
           element={
-            <RoleSwitcherGateView
-              selectedRole={role}
-              isSubmitting={isLoggingIn}
-              redirectPath={redirectTarget}
-              onSelectRole={setRole}
-              onContinue={(chosenRole) => void handleEnterConsoleWithRole(chosenRole)}
-              onBackToPublic={() => navigatePublic("home")}
-            />
+            isAuthChecking ? (
+              authLoadingScreen
+            ) : session ? (
+              <Navigate to={resolvePostLoginRoute(session.role, redirectTarget)} replace />
+            ) : (
+              <LoginPage
+                isSubmitting={isLoggingIn}
+                authError={authError}
+                redirectPath={redirectTarget}
+                onSubmit={(credentials) => void handleLoginSubmit(credentials)}
+                onClearError={() => setAuthError(null)}
+                onBackToPublic={() => navigatePublic("home")}
+              />
+            )
           }
         />
 
         <Route path="/console" element={consoleShell}>
-          <Route index element={<Navigate to={CONSOLE_ROUTES.overview} replace />} />
+          <Route
+            index
+            element={
+              <Navigate
+                to={session ? getDefaultConsoleRoute(session.role) : CONSOLE_ROUTES.overview}
+                replace
+              />
+            }
+          />
           <Route
             path="overview"
-            element={
-              selectedOrg ? (
+            element={guardConsolePage(
+              "overview",
+              selectedOrg && session ? (
                 <ConsoleOverviewView
-                  role={role}
+                  role={session.role}
                   selectedOrg={selectedOrg}
                   orgCourses={orgCourses}
                   orgLearners={orgLearners}
@@ -738,16 +850,17 @@ export function App() {
                 />
               ) : (
                 emptyOrgCard
-              )
-            }
+              ),
+            )}
           />
           <Route
             path="batches"
-            element={
-              selectedOrg ? (
+            element={guardConsolePage(
+              "batches",
+              selectedOrg && session ? (
                 <IssuerPortal
                   state={state}
-                  role={role}
+                  role={session.role}
                   subTab="batches"
                   onSubTabChange={(next) => navigateConsole(next)}
                   selectedOrg={selectedOrg}
@@ -768,16 +881,17 @@ export function App() {
                 />
               ) : (
                 emptyOrgCard
-              )
-            }
+              ),
+            )}
           />
           <Route
             path="credentials"
-            element={
-              selectedOrg ? (
+            element={guardConsolePage(
+              "credentials",
+              selectedOrg && session ? (
                 <IssuerPortal
                   state={state}
-                  role={role}
+                  role={session.role}
                   subTab="credentials"
                   onSubTabChange={(next) => navigateConsole(next)}
                   selectedOrg={selectedOrg}
@@ -798,16 +912,17 @@ export function App() {
                 />
               ) : (
                 emptyOrgCard
-              )
-            }
+              ),
+            )}
           />
           <Route
             path="catalog"
-            element={
-              selectedOrg ? (
+            element={guardConsolePage(
+              "catalog",
+              selectedOrg && session ? (
                 <IssuerPortal
                   state={state}
-                  role={role}
+                  role={session.role}
                   subTab="catalog"
                   onSubTabChange={(next) => navigateConsole(next)}
                   selectedOrg={selectedOrg}
@@ -828,30 +943,34 @@ export function App() {
                 />
               ) : (
                 emptyOrgCard
-              )
-            }
+              ),
+            )}
           />
           <Route
             path="admin"
-            element={
+            element={guardConsolePage(
+              "admin",
               <SystemAdminPortal
                 state={state}
-                role={role}
                 runAction={runAction}
-                onSwitchToAdminGate={() => {
-                  setRole("SYSTEM_ADMIN");
-                  openAuthGate(CONSOLE_ROUTES.admin);
-                }}
                 onOrganizationCreated={(createdOrgId) => {
                   if (!selectedOrgId) {
                     setSelectedOrgId(createdOrgId);
                   }
                 }}
+              />,
+            )}
+          />
+          <Route path="audit" element={guardConsolePage("events", <AuditTrailPortal state={state} />)} />
+          <Route
+            path="*"
+            element={
+              <Navigate
+                to={session ? getDefaultConsoleRoute(session.role) : CONSOLE_ROUTES.overview}
+                replace
               />
             }
           />
-          <Route path="audit" element={<AuditTrailPortal state={state} />} />
-          <Route path="*" element={<Navigate to={CONSOLE_ROUTES.overview} replace />} />
         </Route>
 
         <Route path="*" element={<Navigate to={PUBLIC_ROUTES.home} replace />} />

@@ -96,7 +96,7 @@ export function CredentialDetailModal({
 
           <div className="certificate-sheet-foot">
             <div>
-              <span>Payload Digest (JCS SHA-256)</span>
+              <span>Payload Digest (JCS Keccak-256)</span>
               <code>{credential.payloadDigest}</code>
             </div>
             <div>

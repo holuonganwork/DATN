@@ -58,7 +58,7 @@ export function IssuerPortal({
     <div className="page-stack">
       <div className="page-title-bar">
         <div>
-          <span className="eyebrow">KHÔNG GIAN VẬN HÀNH ĐƠN VỊ ĐÀO TẠO (UC-02 → UC-08)</span>
+          <span className="eyebrow">KHÔNG GIAN VẬN HÀNH ĐƠN VỊ ĐÀO TẠO (UC-02 → UC-09)</span>
           <h1>
             {subTab === "batches"
               ? "Đường ống Phát hành Lô Chứng chỉ (Batches)"

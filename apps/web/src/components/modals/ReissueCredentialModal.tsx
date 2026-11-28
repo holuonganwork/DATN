@@ -33,7 +33,7 @@ export function ReissueCredentialModal({
       <form className="modal-sheet" onSubmit={onSubmit}>
         <div className="modal-header">
           <div>
-            <span className="eyebrow">CẤP LẠI CHỨNG CHỈ & LIÊN KẾT LỊCH SỬ (UC-08)</span>
+            <span className="eyebrow">CẤP LẠI CHỨNG CHỈ & LIÊN KẾT LỊCH SỬ (UC-09)</span>
             <h3>Cấp lại từ chứng chỉ gốc {target.code}</h3>
           </div>
           <button type="button" className="btn-ghost" onClick={onClose}>

@@ -1,4 +1,4 @@
-import type { ConsolePage, PublicPage } from "./types";
+import type { ConsolePage, PublicPage, UserRole } from "./types";
 
 export const PUBLIC_ROUTES: Record<PublicPage, string> = {
   home: "/",
@@ -17,6 +17,35 @@ export const CONSOLE_ROUTES: Record<ConsolePage, string> = {
 };
 
 export const LOGIN_ROUTE = "/login";
+
+export const ROLE_ALLOWED_CONSOLE_PAGES: Record<UserRole, readonly ConsolePage[]> = {
+  SYSTEM_ADMIN: ["admin", "events", "overview"],
+  ISSUER_OPERATOR: ["overview", "batches", "credentials", "catalog"],
+  ISSUER_APPROVER: ["overview", "batches", "credentials", "catalog"],
+  AUDITOR: ["events", "overview"],
+};
+
+export const canAccessConsolePage = (role: UserRole, page: ConsolePage): boolean =>
+  ROLE_ALLOWED_CONSOLE_PAGES[role].includes(page);
+
+export const getDefaultConsolePage = (role: UserRole): ConsolePage =>
+  role === "SYSTEM_ADMIN" ? "admin" : role === "AUDITOR" ? "events" : "overview";
+
+export const getDefaultConsoleRoute = (role: UserRole): string =>
+  CONSOLE_ROUTES[getDefaultConsolePage(role)];
+
+export const resolvePostLoginRoute = (role: UserRole, redirectPath: string | null): string => {
+  if (!redirectPath) {
+    return getDefaultConsoleRoute(role);
+  }
+  const matched = (Object.entries(CONSOLE_ROUTES) as [ConsolePage, string][]).find(
+    ([, routePath]) => routePath === redirectPath,
+  );
+  if (matched && canAccessConsolePage(role, matched[0])) {
+    return redirectPath;
+  }
+  return getDefaultConsoleRoute(role);
+};
 
 export const verifyCodeRoute = (code: string): string =>
   `/verify/${encodeURIComponent(code.trim().toUpperCase())}`;

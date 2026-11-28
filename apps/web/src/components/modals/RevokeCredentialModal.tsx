@@ -21,7 +21,7 @@ export function RevokeCredentialModal({
       <form className="modal-sheet" onSubmit={onSubmit}>
         <div className="modal-header">
           <div>
-            <span className="eyebrow">THU HỒI CHỨNG CHỈ ON-CHAIN (UC-07)</span>
+            <span className="eyebrow">THU HỒI CHỨNG CHỈ ON-CHAIN (UC-08)</span>
             <h3>Thu hồi chứng chỉ {target.code}</h3>
           </div>
           <button type="button" className="btn-ghost" onClick={onClose}>

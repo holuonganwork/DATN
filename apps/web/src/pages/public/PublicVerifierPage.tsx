@@ -68,7 +68,7 @@ export function PublicVerifierView({
     <div className="page-stack">
       <div className="page-title-bar">
         <div>
-          <span className="eyebrow">CỔNG XÁC THỰC ĐỘC LẬP (UC-09)</span>
+          <span className="eyebrow">CỔNG XÁC THỰC ĐỘC LẬP (UC-07)</span>
           <h1>Kiểm định Mật mã &amp; Trạng thái Chứng chỉ qua Backend API</h1>
         </div>
         <div className="segmented-tabs">

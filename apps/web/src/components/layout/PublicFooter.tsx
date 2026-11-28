@@ -1,17 +1,17 @@
-import type { PublicPage, TrustedChain, UserRole } from "../../domain";
+import type { PublicPage, TrustedChain } from "../../domain";
 import { shortHash } from "../../services";
 import { BrandLogo } from "../ui/BrandLogo";
 
 interface PublicFooterProps {
   primaryChain: TrustedChain;
   onNavigatePublic: (page: PublicPage) => void;
-  onOpenRoleGate: (role: UserRole) => void;
+  onOpenPortal: () => void;
 }
 
 export function PublicFooter({
   primaryChain,
   onNavigatePublic,
-  onOpenRoleGate,
+  onOpenPortal,
 }: PublicFooterProps) {
   return (
     <footer className="site-footer">
@@ -32,7 +32,7 @@ export function PublicFooter({
             </p>
             <div className="footer-badges">
               <span className="footer-pill">RFC 8785 JCS</span>
-              <span className="footer-pill">SHA-256 MERKLE</span>
+              <span className="footer-pill">KECCAK-256 MERKLE</span>
               <span className="footer-pill">EIP-155 EVM</span>
             </div>
           </div>
@@ -47,7 +47,7 @@ export function PublicFooter({
               </li>
               <li>
                 <button type="button" onClick={() => onNavigatePublic("verifier")}>
-                  Cổng Xác thực Chứng chỉ (UC-09)
+                  Cổng Xác thực Chứng chỉ (UC-07)
                 </button>
               </li>
               <li>
@@ -67,17 +67,17 @@ export function PublicFooter({
             <h4 className="footer-heading">Cổng Quản lý Nội bộ</h4>
             <ul className="footer-links">
               <li>
-                <button type="button" onClick={() => onOpenRoleGate("ISSUER_OPERATOR")}>
+                <button type="button" onClick={onOpenPortal}>
                   Dành cho Chuyên viên Phát hành
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onOpenRoleGate("ISSUER_APPROVER")}>
+                <button type="button" onClick={onOpenPortal}>
                   Dành cho Người Duyệt & Ký số EVM
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onOpenRoleGate("SYSTEM_ADMIN")}>
+                <button type="button" onClick={onOpenPortal}>
                   Dành cho Quản trị viên Hệ thống
                 </button>
               </li>
