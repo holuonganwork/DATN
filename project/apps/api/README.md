@@ -9,7 +9,7 @@ Backend API cho hệ thống phát hành, quản lý, thu hồi, cấp lại và
 
 - `src/modules/credential-core/`: thư viện TypeScript thuần (không phụ thuộc Nest/Prisma) xử lý chuẩn hóa Unicode NFC + JCS (RFC 8785), tính `keccak256` payload digest, tạo/kiểm tra `StandardMerkleTree` (`@openzeppelin/merkle-tree`), và sinh mã chứng chỉ Crockford Base32 (`CERT-XXXX-XXXX`).
 - `src/modules/issuance/`: định nghĩa cổng `IssuancePort` (`ISSUANCE_PORT`) và `OffChainIssuanceAdapter`.
-- `src/modules/auth/` & `src/modules/users/`: xác thực JWT Bearer, RBAC 4 vai trò (`SYSTEM_ADMIN`, `ISSUER_OPERATOR`, `ISSUER_APPROVER`, `AUDITOR`), khóa phạm vi tổ chức (`organizationId`).
+- `src/modules/auth/` & `src/modules/users/`: xác thực JWT qua Bearer token hoặc HttpOnly cookie (`certchain_access_token`), hỗ trợ `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/auth/me`, RBAC 4 vai trò (`SYSTEM_ADMIN`, `ISSUER_OPERATOR`, `ISSUER_APPROVER`, `AUDITOR`), khóa phạm vi tổ chức (`organizationId`).
 - `src/modules/organizations/`, `courses/`, `learners/`: quản lý đơn vị phát hành (`/v1/issuers`, `/v1/public/issuers`), khóa học và hồ sơ học viên.
 - `src/modules/batches/`: quy trình lô chứng chỉ `DRAFT -> VALIDATED -> APPROVED -> FROZEN -> PENDING_CHAIN -> CONFIRMED / FAILED`.
 - `src/modules/credentials/`: tra cứu chứng chỉ, xuất gói JSON (`/package`), thu hồi (`REVOKED`), cấp lại (`SUPERSEDED -> ISSUED` trong batch mới 1 bản ghi).

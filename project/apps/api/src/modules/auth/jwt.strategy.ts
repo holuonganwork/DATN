@@ -8,6 +8,7 @@ import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
+import { extractTokenFromCookie } from "./auth-cookie";
 
 export interface JwtPayload {
   sub: string;
@@ -23,7 +24,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly prisma: PrismaService,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+        extractTokenFromCookie,
+      ]),
       ignoreExpiration: false,
       secretOrKey: config.get("JWT_SIGNING_KEY", { infer: true }),
     });

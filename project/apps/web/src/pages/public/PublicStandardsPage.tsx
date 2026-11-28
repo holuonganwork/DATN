@@ -14,11 +14,11 @@ export function PublicStandardsView() {
           <h2>RFC 8785 JSON Canonicalization (JCS)</h2>
           <p className="panel-desc">
             Mọi trường dữ liệu chứng chỉ được chuẩn hóa Unicode NFC, sắp xếp khóa từ điển đệ quy và
-            loại bỏ khoảng trắng thừa trước khi băm SHA-256. Đảm bảo cùng một nội dung chứng chỉ
+            loại bỏ khoảng trắng thừa trước khi băm Keccak-256. Đảm bảo cùng một nội dung chứng chỉ
             luôn tạo ra duy nhất một <code>payloadDigest</code> trên mọi nền tảng.
           </p>
           <div className="formula-box">
-            <code>payloadDigest = SHA256(JCS_Canonicalize(payload))</code>
+            <code>payloadDigest = Keccak256(UTF8(JCS(NFC(payload))))</code>
           </div>
         </article>
 
@@ -32,8 +32,8 @@ export function PublicStandardsView() {
           </p>
           <div className="formula-box">
             <code>
-              leaf = SHA256(&quot;LEAF:&quot; + chainId + &quot;|&quot; + registry + &quot;|&quot; +
-              issuerId + &quot;|&quot; + batchId + &quot;|&quot; + payloadDigest)
+              leaf = StandardMerkleTree.leafHash([uint256 chainId, address registry, string
+              issuerId, string batchId, bytes32 payloadDigest])
             </code>
           </div>
         </article>
@@ -72,7 +72,7 @@ export function PublicStandardsView() {
                 issuedAt: "<ISO-8601 UTC>",
                 expiresAt: "<ISO-8601 UTC | null>",
                 nonce: "<string>",
-                pdfSha256: "<0x + 64 hex chars>",
+                pdfSha256: "<0x + 64 hex chars> | null",
               },
               anchor: {
                 chainId: 31337,

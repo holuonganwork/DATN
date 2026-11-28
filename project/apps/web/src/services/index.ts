@@ -1,4 +1,4 @@
-export { API_BASE_URL, ApiError, apiRequest, setAuthToken } from "./apiClient";
+export { API_BASE_URL, ApiError, apiRequest, setUnauthorizedHandler } from "./apiClient";
 export { DEMO_ACCOUNTS } from "./demoAccounts";
 export * from "./api";
 export { downloadCredentialPackageJson } from "./packageExport";

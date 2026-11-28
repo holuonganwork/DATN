@@ -306,7 +306,7 @@ export function IssuerBatchesTab({
             {selectedBatch.merkleRoot && (
               <div className="merkle-anchor-banner">
                 <div>
-                  <span>MERKLE ROOT (SHA-256)</span>
+                  <span>MERKLE ROOT (KECCAK-256)</span>
                   <code>{selectedBatch.merkleRoot}</code>
                 </div>
                 {selectedBatch.issuanceRef && (

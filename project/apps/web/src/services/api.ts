@@ -27,6 +27,18 @@ export const login = (payload: { email: string; password: string }) =>
   apiRequest<{ accessToken: string; user: SessionUser }>("/auth/login", {
     method: "POST",
     body: payload,
+    skipUnauthorizedHandler: true,
+  });
+
+export const getMe = () =>
+  apiRequest<SessionUser>("/auth/me", {
+    skipUnauthorizedHandler: true,
+  });
+
+export const logout = () =>
+  apiRequest<{ loggedOut: boolean }>("/auth/logout", {
+    method: "POST",
+    skipUnauthorizedHandler: true,
   });
 
 export const listIssuers = () => apiRequest<Organization[]>(`/issuers?${LIST}`);

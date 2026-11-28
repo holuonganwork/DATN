@@ -1,20 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { organizationStatusLabels, type AppState, type RunAction, type UserRole } from "../../domain";
+import { organizationStatusLabels, type AppState, type RunAction } from "../../domain";
 import { createIssuer, updateIssuerStatus } from "../../services";
 
 interface SystemAdminPortalProps {
   state: AppState;
-  role: UserRole;
   runAction: RunAction;
-  onSwitchToAdminGate: () => void;
   onOrganizationCreated: (orgId: string) => void;
 }
 
 export function SystemAdminPortal({
   state,
-  role,
   runAction,
-  onSwitchToAdminGate,
   onOrganizationCreated,
 }: SystemAdminPortalProps) {
   const [orgCode, setOrgCode] = useState<string>("");
@@ -50,11 +46,6 @@ export function SystemAdminPortal({
           <span className="eyebrow">QUẢN TRỊ HỆ THỐNG (UC-01)</span>
           <h1>Quản lý Đơn vị Đào tạo & Trạng thái Hoạt động</h1>
         </div>
-        {role !== "SYSTEM_ADMIN" && (
-          <button type="button" className="btn-secondary" onClick={onSwitchToAdminGate}>
-            Đăng nhập vai trò Quản trị Hệ thống
-          </button>
-        )}
       </div>
 
       <div className="admin-grid">

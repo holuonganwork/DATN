@@ -42,7 +42,7 @@ export function IssuerCredentialsTab({
     <div className="panel-card">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">QUẢN LÝ VÒNG ĐỜI CHỨNG CHỈ (UC-06, UC-07, UC-08)</span>
+          <span className="eyebrow">QUẢN LÝ VÒNG ĐỜI CHỨNG CHỈ (UC-06, UC-08, UC-09)</span>
           <h2>Sổ đăng ký Chứng chỉ của {selectedOrg.displayName}</h2>
         </div>
 

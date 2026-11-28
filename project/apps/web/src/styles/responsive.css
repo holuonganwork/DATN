@@ -17,8 +17,7 @@
   .issuer-batch-layout,
   .catalog-grid-2,
   .admin-grid,
-  .directory-grid,
-  .role-cards-grid {
+  .directory-grid {
     grid-template-columns: 1fr;
   }
   .kpi-grid-4 {

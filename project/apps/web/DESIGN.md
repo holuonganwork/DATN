@@ -56,7 +56,7 @@
   - Section Heading (`H2`): `1.125rem`, weight `600`, tracking `-0.02em`.
   - Body Standard: `0.9rem`, weight `400`, line-height `1.55`.
 - **Cryptographic Mono (`--font-mono`)**: `'JetBrains Mono'`, `'SFMono-Regular'`, `Consolas`, monospace.
-  - Used for all SHA-256 digests (`0x...`), Merkle roots, Ethereum wallet addresses, Chain IDs, and JSON payloads.
+  - Used for all Keccak-256 / SHA-256 digests (`0x...`), Merkle roots, Ethereum wallet addresses, Chain IDs, and JSON payloads.
 
 ## 4. Dual-Mode Product Architecture (Public Website vs. Internal Console)
 
@@ -72,22 +72,20 @@
 2. **Standard 4-Column Website Footer (`<footer class="site-footer">`)**:
    - Column 1: Brand mark (`/logo.svg`), mission statement, and protocol version.
    - Column 2: Public Website Sitemap links.
-   - Column 3: Cryptographic & Technical Standards (`RFC 8785 JCS`, `SHA-256`, `Merkle Proof`, `EIP-155`).
+   - Column 3: Cryptographic & Technical Standards (`RFC 8785 JCS`, `Keccak-256`, `SHA-256`, `Merkle Proof`, `EIP-155`).
    - Column 4: Network & Smart Contract metadata (`Chain ID 31337`, `CertificateRegistry`).
 
-### Mode B: Role Switcher / Portal Login Gate (`surfaceMode = "auth-gate"`)
-- Triggered when clicking **"Cổng Quản lý / Đăng nhập →"** from the Public Website or **"Đổi vai trò"** inside the Console.
-- Displays a centered architectural authentication card allowing the operator to select:
-  1. **Đơn vị Đào tạo (Organization)** (`BKDTT`, `VBCA`, etc.).
-  2. **Vai trò vận hành (Role Cards)**:
-     - `Chuyên viên Phát hành (ISSUER_OPERATOR)`
-     - `Người Duyệt & Ký số (ISSUER_APPROVER)`
-     - `Quản trị Hệ thống (SYSTEM_ADMIN)`
+### Mode B: System Login Gate (`/login`)
+- Triggered when clicking **"Cổng Quản lý / Đăng nhập →"** from the Public Website or accessing a protected `/console/*` route while unauthenticated.
+- Displays a centered architectural login card (`max-width: 480px`) with:
+  1. Email and Password form fields (with password visibility toggle and inline 401/403 error display).
+  2. In `DEV` mode only (`import.meta.env.DEV`), a quick-fill chip grid for the 4 seeded demo roles (populates fields without auto-submitting).
+  3. On authentication, Backend sets an `HttpOnly` cookie (`certchain_access_token`) so reloads preserve the session via `GET /v1/auth/me`, and `/console/*` routes + Sidebar items are guarded by RBAC (`ROLE_ALLOWED_CONSOLE_PAGES`).
 
 ### Mode C: Internal Management Console (`surfaceMode = "console"`)
 1. **Fixed Left Sidebar (`<aside class="app-sidebar">`)**:
    - Soft Ice-Azure sidebar (`#F0F9FF`, border `#BAE6FD`) with top brand header (`/logo.svg` + `CertChain Console`).
-   - Active Session Card (current Role badge, active Organization switcher, `"Đổi vai trò"` action).
+   - Active Session Card (displayName, email, current Role badge, organization switcher when managing multiple orgs, **"Đăng xuất"** button).
    - **Vận hành Đơn vị (Issuer Workspace)**:
      - `Tổng quan Đơn vị` (`overview`)
      - `Lô phát hành (Batches)` (`batches`)

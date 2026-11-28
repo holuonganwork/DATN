@@ -211,6 +211,55 @@ describe("Off-Chain Business Backend API (E2E)", () => {
     expect(meBody.data.role).toBe(Role.SYSTEM_ADMIN);
   });
 
+  it("2b. HttpOnly cookie auth flow (login sets cookie, /me reads cookie, /logout clears cookie)", async () => {
+    const loginRes = await request(app.getHttpServer())
+      .post("/v1/auth/login")
+      .send({ email: adminEmail, password: makePass("SysAdmin") })
+      .expect(200);
+
+    const setCookieHeader = loginRes.headers["set-cookie"];
+    const cookies = Array.isArray(setCookieHeader)
+      ? setCookieHeader
+      : setCookieHeader
+        ? [String(setCookieHeader)]
+        : [];
+    const authCookie = cookies.find((item) => item.startsWith("certchain_access_token="));
+    expect(authCookie).toBeDefined();
+    expect(authCookie).toContain("HttpOnly");
+    expect(authCookie).toContain("SameSite=Lax");
+
+    const cookiePair = authCookie!.split(";")[0];
+
+    const meRes = await request(app.getHttpServer())
+      .get("/v1/auth/me")
+      .set("Cookie", cookiePair)
+      .expect(200);
+
+    const meBody = meRes.body as Envelope<{ email: string; role: Role }>;
+    expect(meBody.data.email).toBe(adminEmail);
+    expect(meBody.data.role).toBe(Role.SYSTEM_ADMIN);
+
+    const logoutRes = await request(app.getHttpServer())
+      .post("/v1/auth/logout")
+      .set("Cookie", cookiePair)
+      .expect(200);
+
+    const logoutBody = logoutRes.body as Envelope<{ loggedOut: boolean }>;
+    expect(logoutBody.data).toEqual({ loggedOut: true });
+    const clearedCookies = logoutRes.headers["set-cookie"];
+    const clearedList = Array.isArray(clearedCookies)
+      ? clearedCookies
+      : clearedCookies
+        ? [String(clearedCookies)]
+        : [];
+    const clearedAuthCookie = clearedList.find((item) =>
+      item.startsWith("certchain_access_token=;"),
+    );
+    expect(clearedAuthCookie).toBeDefined();
+
+    await request(app.getHttpServer()).get("/v1/auth/me").expect(401);
+  });
+
   it("3. Provision issuers + users and enforce RBAC & cross-organization 403 scoping", async () => {
     const orgARes = await request(app.getHttpServer())
       .post("/v1/issuers")

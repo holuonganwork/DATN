@@ -107,7 +107,7 @@ Nếu RPC timeout hoặc thiếu trạng thái bắt buộc, `result` là `INDET
 
 Trong pha off-chain trước khi tích hợp smart contract (`T-005`), API tại `project/apps/api` giữ nguyên response/error envelope (`{ data, meta: { correlationId } }` và `{ error: { code, message, details }, meta }`), đồng thời:
 
-- Dùng JWT Bearer auth (`POST /v1/auth/login`, `GET /v1/auth/me`) cùng CRUD người dùng (`/v1/users`) cho `SYSTEM_ADMIN`.
+- Dùng JWT Bearer auth hoặc HttpOnly cookie (`certchain_access_token`) cho `POST /v1/auth/login`, `POST /v1/auth/logout`, `GET /v1/auth/me` cùng CRUD người dùng (`/v1/users`) cho `SYSTEM_ADMIN`.
 - Triển khai CRUD `/v1/issuers`, `/v1/public/issuers`, `/v1/courses`, `/v1/learners` (nhập từng bản ghi JSON, chưa gồm CSV import và upload PDF).
 - Chạy đầy đủ luồng Batch `DRAFT -> VALIDATED -> APPROVED -> FROZEN -> PENDING_CHAIN -> CONFIRMED / FAILED` thông qua cổng `IssuancePort` (`OffChainIssuanceAdapter`) tại `POST /v1/batches/{id}/publish` (yêu cầu header `Idempotency-Key`), khóa chỉnh sửa sau `FROZEN` với mã lỗi `BATCH_NOT_MUTABLE`.
 - Triển khai `GET /v1/credentials`, `GET /v1/credentials/{id}`, `GET /v1/credentials/{id}/package`, `POST /v1/credentials/{id}/revoke` (`Idempotency-Key`), `POST /v1/credentials/{id}/reissue` (`Idempotency-Key`), `GET /v1/public/credentials/{code}`, `POST /v1/verifications` và `GET /v1/audit`.
