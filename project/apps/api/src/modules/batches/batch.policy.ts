@@ -1,6 +1,6 @@
 import { BatchStatus } from "@prisma/client";
 import { ERROR_CODES, ErrorCode } from "../../common/errors/error-codes";
-import { normalizeText } from "../credential-core/payload";
+import { normalizeText } from "@certchain/credential-core";
 
 export class BatchPolicyError extends Error {
   constructor(

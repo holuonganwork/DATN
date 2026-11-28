@@ -46,8 +46,10 @@ docker compose up -d --wait
 ### 2. Cài đặt dependencies & migrate database
 
 ```powershell
-cd project/apps/api
-npm install
+cd project
+npm ci
+cd apps/api
+npm run db:generate
 npx prisma migrate dev
 ```
 
@@ -85,3 +87,5 @@ npm run build
 ```
 
 Lệnh `npm run test:e2e` tự động trỏ `DATABASE_URL` vào database riêng `certchain_test`, chạy `prisma migrate deploy` và thực thi toàn bộ kịch bản Supertest trên dữ liệu thật.
+
+Khi chỉnh sửa package [credential-core](../../packages/credential-core/README.md), chạy `npm run build --workspace @certchain/credential-core` trước khi chạy test API riêng lẻ.

@@ -1,0 +1,58 @@
+{
+  "anchor": {
+    "chainId": 31337,
+    "registryAddress": "0x1111111111111111111111111111111111111111",
+    "issuerId": "org_fixture",
+    "batchId": "bat_fixture"
+  },
+  "otherBatchId": "bat_fixture_other",
+  "root": "0xfb2fe03e5d1ceb48234d72f8e78db34cd92493fa4394be6aed18009d4e264702",
+  "credentials": [
+    {
+      "payload": {
+        "credentialId": "crd_fixture_01",
+        "issuerId": "org_fixture",
+        "holder": "Học viên mẫu số 01",
+        "courseId": "crs_fixture",
+        "courseName": "Chứng chỉ mẫu",
+        "result": "Đạt",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expiresAt": null,
+        "nonce": "fixture-01",
+        "pdfSha256": null
+      },
+      "payloadDigest": "0xeed4ea65a4d212b572c0e3323ab66268c640704169d216e46c89df38c8be899c",
+      "leaf": "0xf3acc4b05b93e1b66a4d9391e527ede0801d8554c1073abe277ba65324480d56",
+      "path": ["0x59e59bcc4e10c708eefe69861fcfe79536c984b7fcc165a64196a22b0dad2b43"]
+    },
+    {
+      "payload": {
+        "credentialId": "crd_fixture_02",
+        "issuerId": "org_fixture",
+        "holder": "Học viên mẫu số 02",
+        "courseId": "crs_fixture",
+        "courseName": "Chứng chỉ mẫu",
+        "result": "Đạt",
+        "issuedAt": "2026-01-01T00:00:00Z",
+        "expiresAt": null,
+        "nonce": "fixture-02",
+        "pdfSha256": null
+      },
+      "payloadDigest": "0xb3bc05e408efcc47c251e4975402050f5289526f0a3463154be9f954a694754c",
+      "leaf": "0x59e59bcc4e10c708eefe69861fcfe79536c984b7fcc165a64196a22b0dad2b43",
+      "path": ["0xf3acc4b05b93e1b66a4d9391e527ede0801d8554c1073abe277ba65324480d56"]
+    }
+  ],
+  "equivalentPayload": {
+    "pdfSha256": null,
+    "nonce": "fixture-01",
+    "expiresAt": null,
+    "issuedAt": "2026-01-01T00:00:00Z",
+    "result": "Đạt",
+    "courseName": "Chứng chỉ mẫu",
+    "courseId": "crs_fixture",
+    "holder": "Học viên mẫu số 01",
+    "issuerId": "org_fixture",
+    "credentialId": "crd_fixture_01"
+  }
+}

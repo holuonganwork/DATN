@@ -1,0 +1,252 @@
+{
+  "run_id": "20261128091348-84190429",
+  "task_id": "T-003",
+  "ok": true,
+  "manual_required": false,
+  "changed_files": [
+    "project/apps/api/README.md",
+    "project/apps/api/package-lock.json",
+    "project/apps/api/package.json",
+    "project/apps/api/src/modules/batches/batch.policy.ts",
+    "project/apps/api/src/modules/batches/batches.service.ts",
+    "project/apps/api/src/modules/courses/courses.service.ts",
+    "project/apps/api/src/modules/credential-core/canonical.ts",
+    "project/apps/api/src/modules/credential-core/credential-code.ts",
+    "project/apps/api/src/modules/credential-core/credential-core.spec.ts",
+    "project/apps/api/src/modules/credential-core/digest.ts",
+    "project/apps/api/src/modules/credential-core/index.ts",
+    "project/apps/api/src/modules/credential-core/merkle.ts",
+    "project/apps/api/src/modules/credential-core/payload.ts",
+    "project/apps/api/src/modules/credentials/credentials.service.ts",
+    "project/apps/api/src/modules/learners/learners.service.ts",
+    "project/apps/api/src/modules/organizations/organizations.service.ts",
+    "project/apps/api/src/modules/users/users.service.ts",
+    "project/apps/api/src/modules/verification/verification.service.spec.ts",
+    "project/apps/api/src/modules/verification/verification.service.ts",
+    "project/package.json",
+    "harness/runtime/runs/20261128091348-84190429/events.jsonl",
+    "harness/runtime/runs/20261128091348-84190429/run.json",
+    "project/package-lock.json",
+    "project/packages/credential-core/README.md",
+    "project/packages/credential-core/credential-package.schema.json",
+    "project/packages/credential-core/fixtures/merkle-v1.json",
+    "project/packages/credential-core/package.json",
+    "project/packages/credential-core/src/canonical.ts",
+    "project/packages/credential-core/src/credential-code.ts",
+    "project/packages/credential-core/src/digest.ts",
+    "project/packages/credential-core/src/index.ts",
+    "project/packages/credential-core/src/merkle.ts",
+    "project/packages/credential-core/src/payload.ts",
+    "project/packages/credential-core/src/pdf.ts",
+    "project/packages/credential-core/tsconfig.json"
+  ],
+  "checks": [
+    {
+      "name": "task_schema",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "scope",
+      "ok": true,
+      "errors": [],
+      "files": [
+        "project/apps/api/README.md",
+        "project/apps/api/package-lock.json",
+        "project/apps/api/package.json",
+        "project/apps/api/src/modules/batches/batch.policy.ts",
+        "project/apps/api/src/modules/batches/batches.service.ts",
+        "project/apps/api/src/modules/courses/courses.service.ts",
+        "project/apps/api/src/modules/credential-core/canonical.ts",
+        "project/apps/api/src/modules/credential-core/credential-code.ts",
+        "project/apps/api/src/modules/credential-core/credential-core.spec.ts",
+        "project/apps/api/src/modules/credential-core/digest.ts",
+        "project/apps/api/src/modules/credential-core/index.ts",
+        "project/apps/api/src/modules/credential-core/merkle.ts",
+        "project/apps/api/src/modules/credential-core/payload.ts",
+        "project/apps/api/src/modules/credentials/credentials.service.ts",
+        "project/apps/api/src/modules/learners/learners.service.ts",
+        "project/apps/api/src/modules/organizations/organizations.service.ts",
+        "project/apps/api/src/modules/users/users.service.ts",
+        "project/apps/api/src/modules/verification/verification.service.spec.ts",
+        "project/apps/api/src/modules/verification/verification.service.ts",
+        "project/package.json",
+        "harness/runtime/runs/20261128091348-84190429/events.jsonl",
+        "harness/runtime/runs/20261128091348-84190429/run.json",
+        "project/package-lock.json",
+        "project/packages/credential-core/README.md",
+        "project/packages/credential-core/credential-package.schema.json",
+        "project/packages/credential-core/fixtures/merkle-v1.json",
+        "project/packages/credential-core/package.json",
+        "project/packages/credential-core/src/canonical.ts",
+        "project/packages/credential-core/src/credential-code.ts",
+        "project/packages/credential-core/src/digest.ts",
+        "project/packages/credential-core/src/index.ts",
+        "project/packages/credential-core/src/merkle.ts",
+        "project/packages/credential-core/src/payload.ts",
+        "project/packages/credential-core/src/pdf.ts",
+        "project/packages/credential-core/tsconfig.json"
+      ]
+    },
+    {
+      "name": "secrets",
+      "ok": true,
+      "findings": []
+    },
+    {
+      "name": "quality",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "name": "commands",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "event_log",
+      "ok": true,
+      "errors": [],
+      "count": 30
+    }
+  ],
+  "commands": [
+    {
+      "name": "core-format",
+      "command": "npm.cmd exec --offline -- prettier --check --config apps/api/.prettierrc packages/credential-core/src packages/credential-core/fixtures packages/credential-core/*.json packages/credential-core/README.md",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/001-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/001-execution-0.stderr.log"
+    },
+    {
+      "name": "core-lint",
+      "command": "npm.cmd exec --offline -- eslint --config apps/api/eslint.config.mjs packages/credential-core/src",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/002-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/002-execution-0.stderr.log"
+    },
+    {
+      "name": "core-build",
+      "command": "npm.cmd run build --workspace @certchain/credential-core",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/003-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/003-execution-0.stderr.log"
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/004-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/004-execution-0.stderr.log"
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/005-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/005-execution-0.stderr.log"
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/006-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/006-execution-0.stderr.log"
+    },
+    {
+      "name": "api-unit-and-merkle",
+      "command": "npm.cmd test",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/007-execution-1.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/007-execution-1.stderr.log",
+      "tests_passed": 27
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "kind": "execution",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/008-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/008-execution-0.stderr.log"
+    },
+    {
+      "name": "core-regression",
+      "command": "npm.cmd test -- --runTestsByPath src/modules/credential-core/credential-core.spec.ts",
+      "kind": "validation",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/001-validation-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/001-validation-0.stderr.log",
+      "tests_passed": 12
+    },
+    {
+      "name": "api-e2e",
+      "command": "npm.cmd run test:e2e",
+      "kind": "validation",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/002-validation-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/002-validation-0.stderr.log",
+      "tests_passed": 10
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "kind": "validation",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128091348-84190429/commands/003-validation-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/003-validation-0.stderr.log"
+    }
+  ],
+  "recovered_attempts": [
+    {
+      "name": "api-unit-and-merkle",
+      "attempt": 0,
+      "exit_code": 1,
+      "timed_out": true,
+      "stderr_file": "harness/runtime/runs/20261128091348-84190429/commands/007-execution-0.stderr.log"
+    }
+  ],
+  "extra_checks": {
+    "clean_workspace_install": "PASS",
+    "cast_abi_and_keccak": "PASS",
+    "credential_package_schema": "PASS",
+    "prisma_generate": "PASS"
+  },
+  "merkle_benchmark_ms": [
+    {
+      "leaves": 1,
+      "buildMs": 82,
+      "verifyMs": 21
+    },
+    {
+      "leaves": 10,
+      "buildMs": 179,
+      "verifyMs": 86
+    },
+    {
+      "leaves": 100,
+      "buildMs": 915,
+      "verifyMs": 943
+    },
+    {
+      "leaves": 1000,
+      "buildMs": 10343,
+      "verifyMs": 12150
+    },
+    {
+      "leaves": 10000,
+      "buildMs": 145205,
+      "verifyMs": 94047
+    }
+  ]
+}

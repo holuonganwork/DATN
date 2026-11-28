@@ -9,7 +9,7 @@ import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
-import { normalizeText } from "../credential-core/payload";
+import { normalizeText } from "@certchain/credential-core";
 import { CreateLearnerDto } from "./dto/create-learner.dto";
 import { UpdateLearnerDto } from "./dto/update-learner.dto";
 

@@ -36,7 +36,7 @@ import {
   normalizePayload,
   normalizeText,
   toRfc3339UtcSeconds,
-} from "../credential-core";
+} from "@certchain/credential-core";
 import { ISSUANCE_PORT, IssuancePort } from "../issuance/issuance.port";
 import {
   assertBatchApprovable,
