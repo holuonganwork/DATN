@@ -1,6 +1,6 @@
 # Quyết định 0002 — Phạm vi blockchain
 
-**Trạng thái:** Đề xuất, cần chốt trong giai đoạn 01
+**Trạng thái:** Đã chốt (từ T-001 / T-002)
 
 ## Quyết định
 

@@ -36,23 +36,17 @@
     "Task T-004 đã hoàn thành hoặc có bằng chứng đủ để tiếp tục."
   ],
   "implementation_notes": [
-    "Xây NestJS API, Prisma và các module nghiệp vụ. Backend quản lý dữ liệu và quy trình, còn issuer wallet trực tiếp ký transaction."
+    "Phần CRUD tổ chức/người dùng/khóa học/học viên, batch state machine (DRAFT -> VALIDATED -> APPROVED -> FROZEN -> PENDING_CHAIN -> CONFIRMED / FAILED), IssuancePort off-chain (OffChainIssuanceAdapter), thu hồi, cấp lại, audit log và xác thực off-chain đã hoàn thành tại project/apps/api (T-023).",
+    "Phần còn lại của T-005 là tích hợp tầng on-chain EVM sau IssuancePort/BlockchainGateway, bổ sung model ví và giao dịch blockchain, nhập danh sách hàng loạt CSV/JSON và xác thực qua EVM RPC."
   ],
   "checklist": [
-    "Tạo NestJS modules và Prisma schema.",
-    "Tạo API tổ chức, khóa học và học viên.",
-    "Tạo API nhập CSV/JSON có giới hạn kích thước.",
-    "Kiểm tra dữ liệu trùng và dữ liệu bắt buộc.",
-    "Tạo batch snapshot khi đóng băng.",
-    "Tích hợp credential-core.",
-    "Tạo API approve/freeze.",
-    "Tạo BlockchainGateway thật và mock gateway.",
-    "Lưu transaction intent và transaction hash.",
-    "Kiểm tra receipt, event và chain metadata.",
-    "Xử lý transaction thất bại hoặc người dùng từ chối ký.",
-    "Đảm bảo retry không tạo batch trùng.",
-    "Tạo API thu hồi với batchId và leaf.",
-    "Ghi audit log cho thao tác quan trọng."
+    "[Đã xong ở T-023] NestJS modules, CRUD tổ chức/khóa học/học viên, batch approve/freeze/snapshot, audit log và OffChainIssuanceAdapter.",
+    "Bổ sung Prisma schema và migration cho issuer_wallets, blockchain_transactions, chain_events.",
+    "Tạo BlockchainGateway (mock gateway và EVM adapter dùng viem) gắn vào IssuancePort.",
+    "Bổ sung API quản lý ví (/v1/issuers/:id/wallets), publish-intent, chain-submissions và revoke-intent.",
+    "Bổ sung API nhập hàng loạt CSV/JSON (/v1/learners/import) có giới hạn kích thước, kiểm tra trùng và bắt buộc.",
+    "Kiểm tra receipt, event và chain metadata; xử lý transaction thất bại hoặc từ chối ký; đảm bảo retry idempotent.",
+    "Nâng cấp VerificationService đọc on-chain root/revocation qua EVM RPC và trả INDETERMINATE khi RPC lỗi."
   ],
   "acceptance_criteria": [
     {

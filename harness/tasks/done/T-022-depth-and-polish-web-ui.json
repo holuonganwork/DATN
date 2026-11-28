@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "T-022",
   "title": "Nâng cấp chiều sâu thị giác (Frosted Glass, Stacked Shadow, Hero Micro-grid, Polarity-flipped Band)",
-  "status": "ready",
+  "status": "done",
   "priority": "medium",
   "objective": "Nâng cấp chiều sâu thị giác cho giao diện project/apps/web theo phong cách Architectural Monochrome: Frosted Glass cho .site-header và .workspace-topbar, Stacked Shadow kiểu Vercel cho các card nổi bật, Architectural Micro-grid mờ dần ở viền bên trong .hero-banner, Polarity-flipped Band cho khối Quy trình Xác thực Độc lập (3 bước) (#09090b ở Light Mode, #18181b + viền #3f3f46 ở Dark Mode), và cập nhật đồng bộ project/apps/web/DESIGN.md.",
   "context_files": [
@@ -50,7 +50,8 @@
     "Áp dụng frosted glass (backdrop-filter: blur(12px)) cho .site-header và .workspace-topbar với @supports fallback.",
     "Thêm .hero-banner::before vẽ lưới vuông 28px x 28px kèm radial-gradient mask để mờ dần ra viền, giữ .hero-banner > * ở z-index: 1.",
     "Thêm className polarity-band cho khối Quy trình Xác thực Độc lập (3 bước) trong project/apps/web/src/App.tsx và hoàn thiện style Light/Dark Mode tương thích pill, code, button.",
-    "Cập nhật project/apps/web/DESIGN.md, scripts/validate-web.mjs và harness/context/current-state.md."
+    "Cập nhật project/apps/web/DESIGN.md, scripts/validate-web.mjs và harness/context/current-state.md.",
+    "Thay đổi chiều sâu thị giác đã được tích hợp và phần Monochrome/Dark Mode đã được thay thế bởi T-025/T-027; run treo 20261114094417-4f54ef10 đã đóng ở trạng thái cancelled trong T-034."
   ],
   "checklist": [
     "Cập nhật token và style chiều sâu trong project/apps/web/src/styles.css.",
@@ -150,5 +151,6 @@
     "require_diff_check": true,
     "require_quality_review_event": true
   },
-  "manual_validation_required": false
+  "manual_validation_required": false,
+  "completed_at": "2026-11-28T06:30:00.000Z"
 }

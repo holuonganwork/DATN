@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "id": "T-036",
+  "title": "Rà soát toàn bộ đồ án",
+  "status": "done",
+  "priority": "high",
+  "objective": "Rà soát toàn bộ mã sản phẩm hiện tại, đối chiếu MVP, chạy kiểm tra và lưu báo cáo phát hiện có bằng chứng.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/requirements.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-036-audit-toan-bo-du-an.md",
+      "harness/tasks/ready/T-036-audit-toan-bo-du-an.json",
+      "harness/tasks/done/T-036-audit-toan-bo-du-an.json",
+      "harness/state/",
+      "harness/runtime/",
+      "harness/evidence/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [],
+  "preconditions": [
+    "Kiểm tra cây làm việc hiện tại và bảo toàn thay đổi có sẵn."
+  ],
+  "implementation_notes": [
+    "Kết quả gate sản phẩm là bằng chứng audit. Dữ liệu E2E được tách khỏi cơ sở dữ liệu nghiệp vụ."
+  ],
+  "checklist": [
+    "Đọc mã theo luồng.",
+    "Thu kết quả kiểm tra.",
+    "Lưu báo cáo và bằng chứng."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Báo cáo bao quát API, Web, dữ liệu và các yêu cầu MVP, với phát hiện có vị trí và mức độ.",
+      "verification": "Kiểm tra báo cáo và dẫn chứng trong phiên audit."
+    },
+    {
+      "id": "AC-2",
+      "description": "Kết quả build và kiểm thử sản phẩm được ghi lại, kể cả kiểm tra bị giới hạn.",
+      "verification": "Đối chiếu kết quả lệnh, log và evidence JSON."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "continue_on_error": true
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "continue_on_error": true
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "continue_on_error": true
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd run test",
+      "cwd": "project/apps/api",
+      "continue_on_error": true
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "continue_on_error": true
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "continue_on_error": true
+    },
+    {
+      "name": "web-validator",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "continue_on_error": true
+    },
+    {
+      "name": "product-diff",
+      "command": "git diff --check HEAD -- project",
+      "continue_on_error": true
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "harness-doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "audit-diff",
+      "command": "git diff --check -- harness/tasks/inbox/T-036-audit-toan-bo-du-an.md harness/tasks/ready/T-036-audit-toan-bo-du-an.json harness/evidence/"
+    }
+  ],
+  "deliverables": [
+    "Báo cáo rà soát trong harness/evidence/task-reports/ và bằng chứng trong harness/evidence/validation/."
+  ],
+  "out_of_scope": [
+    "Sửa mã sản phẩm.",
+    "Kiểm thử trên môi trường triển khai."
+  ],
+  "risks": [
+    "PostgreSQL hoặc quyền tạo database riêng có thể giới hạn E2E.",
+    "Giả định tải demo khoảng 1.000 chứng chỉ cho mỗi lô, chưa đo tải thực tế."
+  ],
+  "retry_policy": {
+    "max_retries": 0,
+    "retry_failed_commands": false
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "docs",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "manual_validation_required": false,
+  "completed_at": "2026-11-28T07:59:47.034Z"
+}

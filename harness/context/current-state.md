@@ -2,13 +2,13 @@
 
 ## Tổ chức tài liệu
 
-- Các task triển khai sản phẩm còn lại nằm trong `harness/tasks/inbox/` và bản JSON máy đọc được nằm trong `harness/tasks/ready/`; `T-001` và `T-002` đã hoàn tất trong `harness/tasks/done/`.
+- Các task triển khai sản phẩm tiếp theo (`T-003` → `T-011`) nằm trong `harness/tasks/ready/` (kèm mô tả nháp trong `harness/tasks/inbox/`); các task đã hoàn tất (`T-001`, `T-002`, `T-012` → `T-034`) nằm trong `harness/tasks/done/`.
 - `T-012` quản lý việc vận hành harness và đã hoàn tất trong `harness/tasks/done/`.
-- `T-013` bổ sung quality profile, clean-code scan, validation/evidence gate và prompt quality loop; đã hoàn tất trong `harness/tasks/ready/` với evidence tại `harness/evidence/`.
-- `T-014` cập nhật workflow bắt buộc `GRILL → PLAN → GOAL → EXECUTE → VALIDATE → FINALIZE` trong `AGENTS.md`; đã hoàn tất với evidence tại `harness/evidence/`.
+- `T-013` bổ sung quality profile, clean-code scan, validation/evidence gate và prompt quality loop; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
+- `T-014` cập nhật workflow bắt buộc `GRILL → PLAN → GOAL → EXECUTE → VALIDATE → FINALIZE` trong `AGENTS.md`; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
 - `T-001` đã chốt use case MVP và các quyết định ranh giới: chia sẻ link có hạn để sau MVP, một ví issuer hoạt động cho mỗi tổ chức.
 - `T-002` đã chốt modular monolith, BlockchainGateway/mock, ERD logic, state machine, API contract, idempotency và phân tách on-chain/off-chain trong `project/docs/`.
-- `T-015` đã tạo ứng dụng React/TypeScript tại `project/apps/web/` (đổi tên theo T-016); run T-015 còn `needs_review` cho walkthrough UI. T-017 đã xác minh build và dev/CSS sau khi dependency được cài.
+- `T-015` đã tạo prototype React/TypeScript ban đầu tại `project/apps/web/` (đổi tên theo T-016) và sau đó đã được thay thế hoàn toàn bởi ứng dụng web sản phẩm hoàn chỉnh ở `T-016`–`T-033`; đóng trạng thái hoàn tất trong `T-034`.
 - `T-016` chuyển ứng dụng sang `project/apps/web/`, cập nhật tên package và hướng dẫn/lệnh kiểm tra; giữ nguyên giao diện và logic hiện tại.
 - `T-017` sửa `project/package.json` trống thành manifest hợp lệ để Vite/PostCSS tìm cấu hình qua thư mục cha; TypeScript, production build và dev HTTP/CSS đã đạt.
 - `T-018` nâng cấp `project/apps/web/` từ màn hình prototype thành giao diện sản phẩm hoàn chỉnh theo MVP (3 phân khu: Public Verifier có Payload/File Inspector, Issuer Portal quản lý batch/credential/khóa học/học viên/thu hồi/cấp lại, System Admin quản lý tổ chức/ví ủy quyền, cùng Audit trail và lưu trữ bền vững qua `localStorage`).
@@ -27,6 +27,8 @@
 - `T-031` tái cấu trúc toàn bộ `project/apps/web/src/` từ 5 file monolith (`App.tsx`, `domain.ts`, `storage.ts`, `styles.css`, `main.tsx`) sang kiến trúc modular 6 thư mục (`domain/`, `services/`, `components/`, `pages/`, `features/`, `styles/`), xóa 3 file monolith cũ và nâng cấp `scripts/validate-web.mjs` quét đệ quy toàn bộ `src/` mà giữ nguyên 100% hành vi nghiệp vụ, giao diện Academic Azure Light-Only và dữ liệu `localStorage`.
 - `T-032` nối `project/apps/web` vào Backend REST API off-chain tại `project/apps/api` (PostgreSQL `certchain_dev`), loại bỏ `localStorage` và logic nghiệp vụ/crypto chạy cục bộ ở client, giữ màn chọn vai trò tự đăng nhập tài khoản demo (`POST /v1/auth/login`), ẩn phần ví EVM sang pha on-chain (`T-004`/`T-005`) và chuyển toàn bộ xác thực công khai sang Backend (`GET /v1/public/credentials/:code`, `POST /v1/verifications`), tài liệu quyết định tại `project/docs/decisions/0005-web-api-integration.md`.
 - `T-033` bổ sung URL routing nhiều cấp qua `react-router-dom` cho `project/apps/web` (`/`, `/verify`, `/verify/:code`, `/directory`, `/standards`, `/login`, `/console/{overview,batches,credentials,catalog,admin,audit}`), bảo vệ `/console/*` qua `/login?redirect=...`, tự xác thực khi mở trực tiếp `/verify/:code`, thêm nút sao chép link xác thực trên phôi chứng chỉ và màn xác thực (`project/docs/decisions/0006-web-url-routing.md`).
+- `T-034` dọn dẹp Bước 0: sửa `harness.mjs` (tự động chuyển file sang `done/` và cập nhật `completed_tasks` trong `project-state.json`) và `secrets.mjs` (cho phép `.env.example`/`.env.sample` sạch) kèm 2 unit test mới; khép run treo `T-022`, chuyển `T-013`/`T-014`/`T-015`/`T-022` sang `done/`; đồng bộ ADR `0001`/`0002`, `project/README.md`, `project/.env.example` và các task `ready/` (`T-003`, `T-005`, `T-006`, `T-009`, `T-011`); sửa nhãn thuật toán `Keccak-256` / `StandardMerkleTree` (giữ nguyên PDF `SHA-256`) và mã Use Case (`UC-07`/`UC-08`/`UC-09`) trên `project/apps/web` + `DESIGN.md`.
+- `T-035` nâng cấp hệ thống đăng nhập thật: Backend `apps/api` cấp HttpOnly cookie (`certchain_access_token`) song song với Bearer JWT và bổ sung `POST /v1/auth/logout`; Frontend `apps/web` thay màn chọn vai trò bằng `LoginPage` nhập Email/Mật khẩu thật (khối điền nhanh chỉ hiện ở DEV, không tự submit), bật `credentials: "include"`, khôi phục phiên qua F5 bằng `GET /v1/auth/me` + `isAuthChecking`, thêm nút Đăng xuất, global `401` handler và lọc/bảo vệ RBAC đầy đủ trên Console (`project/docs/decisions/0007-real-auth-httponly-cookie-and-rbac.md`).
 - Yêu cầu sản phẩm nằm trong `project/docs/requirements.md`.
 - Kiến thức nền và quyết định dùng chung nằm trong `harness/context/`.
 
@@ -34,7 +36,7 @@
 
 - Backend off-chain (`T-023`) đã hoàn thành, build và vượt qua toàn bộ quality gate (`format:check`, `lint`, `typecheck`, unit tests, E2E tests với PostgreSQL `certchain_test`, `build`).
 - Các task tích hợp blockchain/on-chain (`T-003`, `T-004`, `T-005`...) vẫn ở trạng thái tiếp theo, chưa triển khai smart contract hoặc EVM RPC.
-- Harness runtime đã có runner, event schema, task validator và test tự động; T-012, T-013, T-014, T-023, T-031, T-032 và T-033 đã được triển khai kiểm soát.
+- Harness runtime đã có runner, event schema, task validator và test tự động; T-012, T-013, T-014, T-023, T-031, T-032, T-033, T-034 và T-035 đã được triển khai kiểm soát.
 - Backend `project/apps/api` đã cài đặt Prettier/ESLint/TypeScript strict và Prisma migrations; `project/apps/web` đã sạch dữ liệu mẫu (`T-021`) và đã kết nối trực tiếp vào `project/apps/api` (`T-032`).
 - `project/apps/web` hiện giao tiếp HTTP thực với `project/apps/api` ở chế độ off-chain (`ISSUANCE_MODE=offchain`), sử dụng dữ liệu seed `--demo` trên PostgreSQL; quản lý ví EVM và neo giao dịch on-chain sẽ nối tiếp ở `T-004`/`T-005`.
 - Cập nhật file này khi thay đổi trạng thái task hoặc khi có bằng chứng mới.

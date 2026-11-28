@@ -1,0 +1,78 @@
+{
+  "run_id": "20261128062850-31830b09",
+  "task_id": "T-034",
+  "ok": true,
+  "manual_required": false,
+  "changed_files": [
+    "harness/context/current-state.md",
+    "harness/context/decisions/0001-technology-stack.md",
+    "harness/context/decisions/0002-blockchain-scope.md",
+    "harness/runner/harness.mjs",
+    "harness/tasks/ready/T-003-credential-core-va-merkle.json",
+    "harness/tasks/ready/T-005-backend-va-quy-trinh-phat-hanh.json",
+    "harness/tasks/ready/T-006-frontend-va-ket-noi-vi.json",
+    "harness/tasks/ready/T-009-pdf-cong-hoc-vien-va-chia-se.json",
+    "harness/tasks/ready/T-011-demo-bao-cao-va-ban-giao.json",
+    "harness/tasks/ready/T-013-quality-gates-va-clean-code.json",
+    "harness/tasks/ready/T-014-workflow-grill-plan-goal.json",
+    "harness/tasks/ready/T-015-demo-vertical-slice.json",
+    "harness/tasks/ready/T-022-depth-and-polish-web-ui.json",
+    "harness/tests/harness.test.mjs",
+    "project/.env.example",
+    "project/README.md",
+    "project/apps/web/DESIGN.md",
+    "project/apps/web/src/components/layout/PublicFooter.tsx",
+    "project/apps/web/src/components/modals/CredentialDetailModal.tsx",
+    "project/apps/web/src/components/modals/ReissueCredentialModal.tsx",
+    "project/apps/web/src/components/modals/RevokeCredentialModal.tsx",
+    "project/apps/web/src/domain/constants.ts",
+    "project/apps/web/src/features/issuer/IssuerBatchesTab.tsx",
+    "project/apps/web/src/features/issuer/IssuerCredentialsTab.tsx",
+    "project/apps/web/src/features/issuer/IssuerPortal.tsx",
+    "project/apps/web/src/pages/public/PublicStandardsPage.tsx",
+    "project/apps/web/src/pages/public/PublicVerifierPage.tsx",
+    "harness/runtime/runs/20261128062850-31830b09/events.jsonl",
+    "harness/runtime/runs/20261128062850-31830b09/run.json",
+    "harness/tasks/done/T-013-quality-gates-va-clean-code.json",
+    "harness/tasks/done/T-014-workflow-grill-plan-goal.json",
+    "harness/tasks/done/T-015-demo-vertical-slice.json",
+    "harness/tasks/done/T-022-depth-and-polish-web-ui.json"
+  ],
+  "checks": [
+    {
+      "name": "task_schema",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "scope",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "name": "secrets",
+      "ok": true,
+      "findings": []
+    },
+    {
+      "name": "quality",
+      "ok": true,
+      "errors": [],
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "name": "commands",
+      "ok": true,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "event_log",
+      "ok": true,
+      "errors": [],
+      "count": 39
+    }
+  ]
+}

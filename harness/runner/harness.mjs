@@ -196,6 +196,11 @@ function updateActiveState(harnessRoot, run, status = 'active') {
     projectState.status = 'in_progress';
     projectState.current_task = run.task_id;
   } else if (run.status === 'passed') {
+    if (run.task_marked_done) {
+      const completed = new Set(projectState.completed_tasks ?? []);
+      completed.add(run.task_id);
+      projectState.completed_tasks = [...completed].sort();
+    }
     projectState.current_task = null;
     projectState.status = projectState.completed_tasks?.length ? 'in_progress' : 'not_started';
   } else {
@@ -574,9 +579,24 @@ export function finalizeRun(harnessRoot, runId, { requestedStatus, markDone = fa
     const task = readTask(taskPath);
     task.status = 'done';
     task.completed_at = completedAt;
-    writeJsonAtomic(taskPath, task);
+    const tasksDir = path.resolve(pathsFor(root).tasks);
+    const doneDir = path.join(tasksDir, 'done');
+    const resolvedTaskPath = path.resolve(taskPath);
+    const relToTasks = path.relative(tasksDir, resolvedTaskPath);
+    const insideTasksSubdir = Boolean(relToTasks) && !relToTasks.startsWith('..') && !path.isAbsolute(relToTasks);
+    let finalTaskPath = resolvedTaskPath;
+    if (insideTasksSubdir && path.dirname(resolvedTaskPath) !== doneDir) {
+      ensureDirectory(doneDir);
+      finalTaskPath = path.join(doneDir, path.basename(resolvedTaskPath));
+      writeJsonAtomic(finalTaskPath, task);
+      if (path.resolve(finalTaskPath) !== resolvedTaskPath) {
+        fs.unlinkSync(resolvedTaskPath);
+      }
+    } else {
+      writeJsonAtomic(finalTaskPath, task);
+    }
     run.task_marked_done = true;
-    run.task_file = relativeToRepo(run.repo_root, taskPath);
+    run.task_file = relativeToRepo(run.repo_root, finalTaskPath);
     writeJsonAtomic(manifestPath(root, runId), run);
   }
   updateActiveState(root, run, 'idle');

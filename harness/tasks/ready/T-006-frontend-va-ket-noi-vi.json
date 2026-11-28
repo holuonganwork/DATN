@@ -36,19 +36,17 @@
     "Task T-005 đã hoàn thành hoặc có bằng chứng đủ để tiếp tục."
   ],
   "implementation_notes": [
-    "Xây Next.js, React, TypeScript và Tailwind. Giao diện hiển thị rõ trạng thái nghiệp vụ và trạng thái transaction, không che giấu lỗi blockchain."
+    "Giao diện quản trị, issuer, verifier công khai, kết nối REST API off-chain và URL routing nhiều cấp đã được xây dựng bằng React 18, Vite 8, TypeScript, React Router v6 và CSS thuần tại project/apps/web (T-018..T-033).",
+    "Phần còn lại của T-006 là mở lại quản lý ví EVM, tích hợp ký giao dịch on-chain bằng ví trình duyệt, nhập CSV hàng loạt, xử lý shortcut phân trang/N+1 và viết kiểm thử Playwright E2E. Không che giấu lỗi blockchain và không hiển thị private key/seed phrase."
   ],
   "checklist": [
-    "Tạo layout và navigation theo vai trò.",
-    "Hiển thị lỗi validation theo từng dòng dữ liệu.",
-    "Hiển thị preview trước khi freeze.",
-    "Vô hiệu hóa chỉnh sửa sau khi freeze.",
-    "Kết nối ví EVM.",
-    "Kiểm tra chain ID trước khi ký.",
-    "Hiển thị rõ chờ ký, đang xác nhận, thành công và thất bại.",
-    "Liên kết tới explorer cho transaction đã xác nhận.",
-    "Không hiển thị private key hoặc seed phrase.",
-    "Kiểm thử luồng người dùng bằng Playwright."
+    "[Đã xong ở T-018..T-033] Layout theo vai trò, preview/freeze batch, khóa sửa sau freeze, kết nối API off-chain và routing.",
+    "Mở lại giao diện cấp phép và thu hồi ví EVM trong SystemAdminPortal.",
+    "Kết nối ví EVM và kiểm tra Chain ID tin cậy trước khi ký.",
+    "Tích hợp luồng ký publishBatch và revokeCredential (hiển thị rõ chờ ký, đang xác nhận, thành công, thất bại và link explorer).",
+    "Bổ sung giao diện nhập danh sách học viên/lô từ file CSV và hiển thị lỗi từng dòng.",
+    "Thay thế shortcut phân trang cứng (pageSize=100) và N+1 fetch chi tiết batch trong api.ts.",
+    "Kiểm thử luồng người dùng chính bằng Playwright E2E."
   ],
   "acceptance_criteria": [
     {

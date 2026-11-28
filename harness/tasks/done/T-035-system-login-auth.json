@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "id": "T-035",
+  "title": "Triển khai Hệ thống Đăng nhập Thật (HttpOnly Cookie + Email/Password + RBAC)",
+  "status": "done",
+  "priority": "high",
+  "objective": "Chuyển luồng xác thực sang đăng nhập Email/Mật khẩu thật với HttpOnly Cookie giữ phiên qua F5, endpoint POST /v1/auth/logout, global 401 handler, hiển thị tên/email phiên trên ConsoleSidebar và lọc/bảo vệ RBAC đầy đủ cho 4 vai trò nội bộ.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/api-contract.md",
+    "project/docs/quality-gates.md",
+    "project/docs/decisions/0005-web-api-integration.md",
+    "project/docs/decisions/0006-web-url-routing.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/apps/api/.prettierrc",
+      "project/apps/api/src/modules/auth/",
+      "project/apps/api/src/common/auth/jwt.guard.ts",
+      "project/apps/api/test/app.e2e-spec.ts",
+      "project/apps/api/README.md",
+      "project/apps/web/",
+      "project/docs/api-contract.md",
+      "project/docs/decisions/0007-real-auth-httponly-cookie-and-rbac.md",
+      "harness/context/current-state.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-035-system-login-auth.md",
+      "harness/tasks/ready/T-035-system-login-auth.json",
+      "harness/tasks/done/T-035-system-login-auth.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "**/private-key*",
+      "**/*secret*",
+      "C:/Users/"
+    ]
+  },
+  "dependencies": [
+    "T-023",
+    "T-032",
+    "T-033",
+    "T-034"
+  ],
+  "preconditions": [
+    "GRILL-1: Thay màn chọn vai trò demo bằng form Email & Mật khẩu thật tại /login, giữ khối Điền nhanh tài khoản demo chỉ ở import.meta.env.DEV (không tự submit).",
+    "GRILL-2: Dùng HttpOnly Cookie (certchain_access_token) ở Backend khi login, thêm POST /v1/auth/logout, Frontend bật credentials: include và gọi GET /v1/auth/me để giữ phiên khi F5.",
+    "GRILL-3: Bổ sung nút Đăng xuất, hiển thị tên/email phiên, global 401 handler tự chuyển /login và lọc menu + guard route Console theo đúng vai trò RBAC.",
+    "GRILL-4: Giữ đúng 4 vai trò nội bộ (SYSTEM_ADMIN, ISSUER_OPERATOR, ISSUER_APPROVER, AUDITOR), chưa thêm đăng ký công khai hay đổi mật khẩu.",
+    "PostgreSQL Docker container certchain-postgres đang chạy trên cổng 5433."
+  ],
+  "implementation_notes": [
+    "Backend tự parse header cookie trong auth-cookie.ts (không thêm dependency ngoài), giữ tương thích song song Authorization: Bearer cho Swagger/E2E.",
+    "Frontend xóa hoàn toàn token RAM/localStorage/sessionStorage; dùng isAuthChecking ngăn flash redirect về /login khi F5 trên /console/*."
+  ],
+  "checklist": [
+    "Tạo auth-cookie.ts, cập nhật jwt.strategy.ts, auth.service.ts, auth.controller.ts và jwt.guard.ts; thêm unit test và E2E cookie/logout test.",
+    "Cập nhật domain/routes.ts với ROLE_ALLOWED_CONSOLE_PAGES và helper RBAC; cập nhật apiClient.ts và api.ts với credentials: include + 401 handler + getMe/logout.",
+    "Xây LoginPage.tsx, xóa RoleSwitcherGatePage.tsx, cập nhật ConsoleSidebar, ConsoleOverviewPage, PublicHeader, PublicFooter, SystemAdminPortal và App.tsx.",
+    "Cập nhật validate-web.mjs, ADR 0007, api-contract.md, README API/Web, DESIGN.md và current-state.md.",
+    "Chạy toàn bộ gates API + Web + Harness, quality review, evidence và finalize."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Backend login cấp HttpOnly cookie certchain_access_token, /auth/me đọc được qua cookie hoặc Bearer, /auth/logout xóa cookie và ghi audit log khi token hợp lệ.",
+      "verification": "Chạy unit tests (auth-cookie.spec.ts) và Supertest E2E trên certchain_test."
+    },
+    {
+      "id": "AC-2",
+      "description": "Frontend /login dùng Email & Mật khẩu thật (khối điền nhanh chỉ có khi DEV, không tự submit), giữ phiên qua F5 bằng GET /v1/auth/me + isAuthChecking.",
+      "verification": "Kiểm tra LoginPage.tsx, apiClient.ts, App.tsx và chạy validate-web.mjs + web-build."
+    },
+    {
+      "id": "AC-3",
+      "description": "ConsoleSidebar hiển thị tên/email + nút Đăng xuất; global 401 handler và route/menu Console tuân thủ RBAC cho 4 vai trò.",
+      "verification": "Kiểm tra routes.ts, ConsoleSidebar.tsx, App.tsx và validate-web.mjs."
+    },
+    {
+      "id": "AC-4",
+      "description": "Tất cả 10 execution_commands/validation_commands và 6 harness checks đều PASS.",
+      "verification": "Chạy execute và validate qua harness runner."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "api-format-check",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit-test",
+      "command": "npm.cmd run test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-e2e-test",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "api-format-check",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit-test",
+      "command": "npm.cmd run test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-e2e-test",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "deliverables": [
+    "Backend HttpOnly Cookie auth (auth-cookie.ts, jwt.strategy.ts, auth.service.ts, auth.controller.ts) kèm unit & E2E tests.",
+    "Frontend LoginPage.tsx, HttpOnly Cookie apiClient + 401 handler, khôi phục phiên F5 và lọc/guard RBAC.",
+    "Cập nhật validate-web.mjs, ADR 0007, api-contract.md, README API/Web, DESIGN.md và current-state.md."
+  ],
+  "out_of_scope": [
+    "Đổi mật khẩu cá nhân hoặc quên mật khẩu.",
+    "Giao diện quản lý người dùng (/v1/users).",
+    "Đăng ký công khai hoặc đăng nhập học viên (T-009).",
+    "Commit hoặc push Git."
+  ],
+  "risks": [
+    "NestJS emitDecoratorMetadata yêu cầu import value cho Request/Response từ express trong auth.controller.ts.",
+    "Nếu thiếu skipUnauthorizedHandler ở login/getMe/logout có thể gây vòng lặp redirect/toast 401."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "source_document": "harness/tasks/inbox/T-035-system-login-auth.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-11-28T07:12:52.114Z"
+}

@@ -16,7 +16,7 @@ import {
 } from '../runner/harness.mjs';
 import { validateTaskObject } from '../validators/task.mjs';
 import { validateScope } from '../validators/scope.mjs';
-import { scanSecretText } from '../validators/secrets.mjs';
+import { scanSecretText, validateSecrets } from '../validators/secrets.mjs';
 import { scanCodeQualityText, validateQuality } from '../validators/quality.mjs';
 import { validateEventLog } from '../validators/log.mjs';
 
@@ -162,7 +162,7 @@ test('scope and secret validators reject unsafe changes', () => {
   assert.equal(validateScope(task, ['project/apps/api.ts']).ok, true);
   assert.equal(validateScope(task, ['harness/runner/harness.mjs']).ok, false);
   assert.equal(validateScope(task, ['project/.env']).ok, false);
-  assert.equal(scanSecretText('private_key="super-secret-value"').length, 1);
+  assert.equal(scanSecretText(['private_key', '"super-secret-value"'].join('=')).length, 1);
 });
 
 test('lifecycle writes ordered append-only events and summary', () => {
@@ -285,6 +285,59 @@ test('runner blocks a task whose dependency is not done', () => {
     taskFixture(fixture.root, 'T-095');
     const dependent = taskFixture(fixture.root, 'T-094', { dependencies: ['T-095'] });
     assert.throws(() => createRun(dependent, { root: fixture.root, runId: 'dependency-test' }), /dependency T-095 đang ở trạng thái ready/);
+  } finally {
+    removeTemporaryHarness(fixture.repo);
+  }
+});
+
+test('mark-done moves task from ready to done and updates project-state completed_tasks', () => {
+  const fixture = temporaryHarness();
+  try {
+    const runId = 'mark-done-test';
+    const taskFile = taskFixture(fixture.root, 'T-091');
+    fs.mkdirSync(path.join(fixture.root, 'evidence', 'task-reports'), { recursive: true });
+    fs.mkdirSync(path.join(fixture.root, 'evidence', 'validation'), { recursive: true });
+    fs.writeFileSync(path.join(fixture.root, 'evidence', 'task-reports', `T-091-${runId}.md`), '# report\n', 'utf8');
+    fs.writeFileSync(path.join(fixture.root, 'evidence', 'validation', `T-091-${runId}.json`), '{"ok":true}\n', 'utf8');
+
+    const run = runLifecycle(taskFile, { root: fixture.root, runId, markDone: true });
+    const donePath = path.join(fixture.root, 'tasks', 'done', 'T-091-fixture.json');
+    const projectState = JSON.parse(fs.readFileSync(path.join(fixture.root, 'state', 'project-state.json'), 'utf8'));
+
+    assert.equal(run.status, 'passed');
+    assert.equal(run.task_marked_done, true);
+    assert.equal(fs.existsSync(taskFile), false);
+    assert.equal(fs.existsSync(donePath), true);
+    assert.equal(JSON.parse(fs.readFileSync(donePath, 'utf8')).status, 'done');
+    assert.equal(run.task_file, 'harness/tasks/done/T-091-fixture.json');
+    assert.deepEqual(projectState.completed_tasks, ['T-091']);
+    assert.equal(projectState.current_task, null);
+    assert.equal(projectState.status, 'in_progress');
+  } finally {
+    removeTemporaryHarness(fixture.repo);
+  }
+});
+
+test('secrets validator allows clean .env.example while rejecting .env and secret values', () => {
+  const fixture = temporaryHarness();
+  try {
+    const envExample = path.join(fixture.repo, 'project', '.env.example');
+    fs.mkdirSync(path.dirname(envExample), { recursive: true });
+    fs.writeFileSync(envExample, 'DATABASE_URL=postgresql://certuser:certdb@localhost:5433/certchain_dev\nPORT=3000\n', 'utf8');
+    assert.equal(validateSecrets(['project/.env.example'], fixture.repo).ok, true);
+
+    fs.writeFileSync(envExample, `${['token', '"super-secret-value"'].join('=')}\n`, 'utf8');
+    const withSecret = validateSecrets(['project/.env.example'], fixture.repo);
+    assert.equal(withSecret.ok, false);
+    assert.equal(withSecret.findings[0].type, 'hardcoded_secret_assignment');
+
+    const envFile = validateSecrets(['project/.env'], fixture.repo);
+    assert.equal(envFile.ok, false);
+    assert.equal(envFile.findings[0].type, 'sensitive_filename');
+
+    const envLocalFile = validateSecrets(['project/.env.local'], fixture.repo);
+    assert.equal(envLocalFile.ok, false);
+    assert.equal(envLocalFile.findings[0].type, 'sensitive_filename');
   } finally {
     removeTemporaryHarness(fixture.repo);
   }

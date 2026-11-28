@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "T-015",
   "title": "Prototype vertical slice không database",
-  "status": "ready",
+  "status": "done",
   "priority": "high",
   "objective": "Dựng một demo React/TypeScript chạy local để kiểm tra trải nghiệm phát hành, xác minh và thu hồi chứng chỉ trước khi triển khai database.",
   "context_files": [
@@ -35,7 +35,8 @@
   "dependencies": ["T-002"],
   "preconditions": ["T-002 đã chốt use case và boundary kiến trúc."],
   "implementation_notes": [
-    "Ứng dụng nằm trong project/apps/web (đổi tên theo T-016), dùng React/TypeScript/Vite, state in-memory và mock blockchain gateway. Không kết nối database, API hoặc ví thật."
+    "Ứng dụng nằm trong project/apps/web (đổi tên theo T-016), dùng React/TypeScript/Vite, state in-memory và mock blockchain gateway. Không kết nối database, API hoặc ví thật.",
+    "Prototype đã được thay thế hoàn toàn bởi ứng dụng web hoàn chỉnh và kết nối API ở T-016..T-033."
   ],
   "checklist": [
     "Tạo scaffold React/TypeScript/Vite.",
@@ -92,5 +93,6 @@
   },
   "source_document": "harness/tasks/inbox/15-demo-vertical-slice.md",
   "manual_validation_required": true,
-  "duration": "Prototype"
+  "duration": "Prototype",
+  "completed_at": "2026-11-28T06:30:00.000Z"
 }

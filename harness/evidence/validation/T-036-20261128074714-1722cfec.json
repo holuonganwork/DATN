@@ -1,0 +1,116 @@
+{
+  "task_id": "T-036",
+  "run_id": "20261128074714-1722cfec",
+  "git_head": "f799a44a623ea65c12030946cc951128736c11e1",
+  "scope": "Cây làm việc project/ gồm thay đổi chưa commit.",
+  "findings": {
+    "must_fix": 11,
+    "should_fix": 4
+  },
+  "commands": [
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/001-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/001-execution-0.stderr.log"
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/002-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/002-execution-0.stderr.log"
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/003-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/003-execution-0.stderr.log"
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd run test",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/004-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/004-execution-0.stderr.log"
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/005-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/005-execution-0.stderr.log"
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/006-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/006-execution-0.stderr.log"
+    },
+    {
+      "name": "web-validator",
+      "command": "node scripts/validate-web.mjs",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/007-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/007-execution-0.stderr.log"
+    },
+    {
+      "name": "product-diff",
+      "command": "git diff --check HEAD -- project",
+      "exit_code": 0,
+      "stdout_file": "harness/runtime/runs/20261128074714-1722cfec/commands/008-execution-0.stdout.log",
+      "stderr_file": "harness/runtime/runs/20261128074714-1722cfec/commands/008-execution-0.stderr.log"
+    }
+  ],
+  "api_unit": {
+    "suites_passed": 4,
+    "tests_passed": 23
+  },
+  "audit_validation": {
+    "command": "node harness/runner/harness.mjs validate 20261128074714-1722cfec",
+    "exit_code": 0,
+    "passed_checks": ["task_schema", "scope", "secrets", "quality", "commands", "event_log"]
+  },
+  "additional_checks": {
+    "e2e": {
+      "command": "npm.cmd run test:e2e",
+      "exit_code": 0,
+      "tests_passed": 10,
+      "suites_passed": 1,
+      "database": "PostgreSQL riêng, đã chạy migration và dọn sau kiểm tra.",
+      "output": "Prisma schema loaded from prisma\\schema.prisma\nDatasource \"db\": PostgreSQL database \"certchain_audit_036_1722cfec\", schema \"public\" at \"127.0.0.1:5433\"\n\n1 migration found in prisma/migrations\n\nApplying migration `20261114102932_init`\n\nThe following migration(s) have been applied:\n\nmigrations/\n  └─ 20261114102932_init/\n    └─ migration.sql\n      \nAll migrations have been successfully applied.\nPASS test/app.e2e-spec.ts (28.939 s)\n  Off-Chain Business Backend API (E2E)\n    √ 1. GET /v1/health returns status ok, database up, and correlation headers (134 ms)\n    √ 2. POST /v1/auth/login rejects invalid credentials (401) and accepts valid login + /v1/auth/me (399 ms)\n    √ 2b. HttpOnly cookie auth flow (login sets cookie, /me reads cookie, /logout clears cookie) (124 ms)\n    √ 3. Provision issuers + users and enforce RBAC & cross-organization 403 scoping (2016 ms)\n    √ 4 & 5 & 6. Runs full batch lifecycle DRAFT -> VALIDATED -> APPROVED -> FROZEN -> CONFIRMED, enforces immutability & idempotency (793 ms)\n    √ 7. Public verification passes for valid package & code, skips on_chain_anchor/pdf_sha256, rejects tampered payload (152 ms)\n    √ 8. Revoke credential transitions ISSUED -> REVOKED, enforces Idempotency-Key conflict, and verifies as REVOKED (205 ms)\n    √ 9. Reissue credential supersedes old ISSUED credential and issues valid replacement in 1-entry CONFIRMED batch (303 ms)\n    √ 10. Audit log records workflow actions for AUDITOR and omits sensitive values (41 ms)\n    √ 11. Suspending organization blocks mutations and login with 403 ORGANIZATION_NOT_ACTIVE, while SYSTEM_ADMIN can inspect audit (282 ms)\n\nTest Suites: 1 passed, 1 total\nTests:       10 passed, 10 total\nSnapshots:   0 total\nTime:        30.836 s, estimated 51 s\nRan all test suites."
+    },
+    "batch": {
+      "method": "Gọi BatchesService từ bản build trên PostgreSQL riêng với dữ liệu tổng hợp.",
+      "approved_merkle_root_changed_after_course_rename": true,
+      "records": 1000,
+      "output": "Approved Merkle root changed after renaming course: true\nvalidate 1000: VALIDATED in 7531 ms\napprove 1000: APPROVED in 205 ms\nfreeze 1000: P2028 in 9481 ms"
+    },
+    "production_config": {
+      "method": "Gọi validateEnv của bản build chỉ với NODE_ENV=production. Chỉ in kết quả boolean.",
+      "output": "Production config accepted without explicit JWT key or database URL: true"
+    },
+    "web_preview": {
+      "route": "/verify",
+      "http_status": 200,
+      "browser_interactive": "Chưa hoàn tất kiểm tra thao tác qua Chrome headless."
+    },
+    "web_dependencies": {
+      "command": "npm.cmd ls vite @vitejs/plugin-react --depth=1",
+      "exit_code": 1,
+      "npm_error": "ELSPROBLEMS",
+      "vite": "8.3.8",
+      "plugin_react": "4.7.0",
+      "supported_vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0"
+    },
+    "web_install": {
+      "command": "npm.cmd ci --dry-run --offline --ignore-scripts --no-audit --no-fund",
+      "exit_code": 1,
+      "npm_error": "ENOTCACHED",
+      "outcome": "Chưa xác nhận cài mới từ lockfile."
+    }
+  }
+}

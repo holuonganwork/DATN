@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "id": "T-034",
+  "title": "Dọn dẹp Kế hoạch, Harness và Nhãn Mật mã/Use Case trên Web UI",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Sửa bug đồng bộ trạng thái trong harness.mjs và secrets.mjs kèm unit tests, khép/chuyển các task đã xong (T-013, T-014, T-015, T-022) sang done/, đồng bộ project-state.json, cập nhật ADR/README/.env.example/task ready (T-003, T-005, T-006, T-009, T-011) và sửa các nhãn mật mã/Use Case sai trên project/apps/web.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/quality-gates.md",
+    "project/docs/quality-gates.md",
+    "project/docs/use-cases.md",
+    "project/docs/requirements.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "harness/runner/harness.mjs",
+      "harness/validators/secrets.mjs",
+      "harness/tests/harness.test.mjs",
+      "harness/context/current-state.md",
+      "harness/context/decisions/0001-technology-stack.md",
+      "harness/context/decisions/0002-blockchain-scope.md",
+      "harness/tasks/ready/T-003-credential-core-va-merkle.json",
+      "harness/tasks/ready/T-005-backend-va-quy-trinh-phat-hanh.json",
+      "harness/tasks/ready/T-006-frontend-va-ket-noi-vi.json",
+      "harness/tasks/ready/T-009-pdf-cong-hoc-vien-va-chia-se.json",
+      "harness/tasks/ready/T-011-demo-bao-cao-va-ban-giao.json",
+      "harness/tasks/ready/T-013-quality-gates-va-clean-code.json",
+      "harness/tasks/ready/T-014-workflow-grill-plan-goal.json",
+      "harness/tasks/ready/T-015-demo-vertical-slice.json",
+      "harness/tasks/ready/T-022-depth-and-polish-web-ui.json",
+      "harness/tasks/done/T-013-quality-gates-va-clean-code.json",
+      "harness/tasks/done/T-014-workflow-grill-plan-goal.json",
+      "harness/tasks/done/T-015-demo-vertical-slice.json",
+      "harness/tasks/done/T-022-depth-and-polish-web-ui.json",
+      "project/.env.example",
+      "project/README.md",
+      "project/apps/web/DESIGN.md",
+      "project/apps/web/src/components/layout/PublicFooter.tsx",
+      "project/apps/web/src/components/modals/CredentialDetailModal.tsx",
+      "project/apps/web/src/components/modals/ReissueCredentialModal.tsx",
+      "harness/tasks/ready/T-034-plan-harness-ui-cleanup.json",
+      "project/apps/web/src/components/modals/RevokeCredentialModal.tsx",
+      "project/apps/web/src/domain/constants.ts",
+      "project/apps/web/src/features/issuer/IssuerBatchesTab.tsx",
+      "project/apps/web/src/features/issuer/IssuerCredentialsTab.tsx",
+      "project/apps/web/src/features/issuer/IssuerPortal.tsx",
+      "project/apps/web/src/pages/public/PublicStandardsPage.tsx",
+      "project/apps/web/src/pages/public/PublicVerifierPage.tsx"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-034-plan-harness-ui-cleanup.md",
+      "harness/tasks/ready/T-034-plan-harness-ui-cleanup.json",
+      "harness/tasks/done/T-034-plan-harness-ui-cleanup.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "**/private-key*",
+      "**/*secret*",
+      "C:/Users/"
+    ]
+  },
+  "dependencies": [
+    "T-030",
+    "T-033"
+  ],
+  "preconditions": [
+    "GRILL-1: Dọn trọn Bước 0 (Harness, Kế hoạch/ADR/.env.example và nhãn mật mã/UC trên Web UI).",
+    "GRILL-2: Giữ nguyên vị trí các thư mục ADR/decisions hiện tại, cập nhật nội dung stack thực tế và bổ sung link trong project/README.md.",
+    "GRILL-3: Giữ gọn UI: chỉ sửa công thức mật mã sai và nhãn UC lệch; để QR SVG thực sang T-009 và public stats sang pha sau."
+  ],
+  "implementation_notes": [
+    "Sửa harness.mjs để updateActiveState bổ sung task_id vào completed_tasks và finalizeRun tự di chuyển file task từ ready/ sang done/ khi --mark-done.",
+    "Sửa secrets.mjs cho phép .env.example và .env.sample sạch trong khi vẫn kiểm tra scanSecretText trên nội dung.",
+    "Chuyển T-013, T-014, T-015, T-022 sang harness/tasks/done/ và đồng bộ harness/state/project-state.json.",
+    "Cập nhật ADR 0001/0002, project/README.md, project/.env.example, các task ready T-003/T-005/T-006/T-009/T-011 và current-state.md.",
+    "Sửa nhãn Keccak-256 / StandardMerkleTree và mã UC-07/UC-08/UC-09 trên project/apps/web và DESIGN.md (giữ nguyên PDF SHA-256)."
+  ],
+  "checklist": [
+    "Sửa harness.mjs, secrets.mjs và bổ sung regression tests trong harness.test.mjs.",
+    "Di chuyển T-013, T-014, T-015, T-022 sang done/ và đồng bộ project-state.json.",
+    "Cập nhật ADR 0001/0002, project/README.md, project/.env.example và các task T-003, T-005, T-006, T-009, T-011.",
+    "Sửa nhãn mật mã và mã Use Case trên Web UI và DESIGN.md.",
+    "Chạy execute, quality review, validate, lưu evidence và finalize --mark-done."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "harness.mjs tự động di chuyển task sang done/ và cập nhật completed_tasks khi --mark-done; secrets.mjs cho phép .env.example sạch; harness tests đạt.",
+      "verification": "Chạy node --test harness/tests/*.test.mjs và kiểm tra kết quả finalize T-034."
+    },
+    {
+      "id": "AC-2",
+      "description": "T-013, T-014, T-015, T-022 ở harness/tasks/done/; project-state.json đồng bộ; ADR, project/README.md, project/.env.example và T-003/005/006/009/011 phản ánh đúng hiện trạng.",
+      "verification": "Đọc các file đã cập nhật và chạy node harness/runner/harness.mjs doctor."
+    },
+    {
+      "id": "AC-3",
+      "description": "Web UI và DESIGN.md hiển thị đúng chuẩn Keccak-256 / StandardMerkleTree và đúng mã UC-07 / UC-08 / UC-09, vẫn giữ nguyên nhãn PDF SHA-256.",
+      "verification": "Rà soát các file TSX/TS/MD và chạy npm.cmd run build + node scripts/validate-web.mjs."
+    },
+    {
+      "id": "AC-4",
+      "description": "Toàn bộ execution_commands, validation_commands, scope, secrets, quality review và evidence đều PASS.",
+      "verification": "Chạy validate và finalize --mark-done qua harness runner."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "harness-tests",
+      "command": "node --test harness/tests/*.test.mjs"
+    },
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "harness-tests",
+      "command": "node --test harness/tests/*.test.mjs"
+    },
+    {
+      "name": "build-web",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "validate-web",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check"
+    }
+  ],
+  "deliverables": [
+    "Harness runner & secrets validator đã sửa kèm 2 unit test mới.",
+    "Trạng thái task JSON và project-state.json đồng bộ.",
+    "Tài liệu ADR, README, .env.example và task ready được cập nhật chính xác.",
+    "Các nhãn mật mã và Use Case trên project/apps/web và DESIGN.md được sửa chuẩn."
+  ],
+  "out_of_scope": [
+    "Sinh ảnh QR SVG mới (T-009).",
+    "Thay đổi logic hoặc giao diện KPI trang chủ khi chưa đăng nhập.",
+    "Di chuyển thư mục docs/decisions sang docs/adr.",
+    "Commit hoặc push Git."
+  ],
+  "risks": [
+    "Di chuyển file task sang done/ trong harness.mjs cần giữ tính nguyên tử và tương thích ngược với các test hiện hữu.",
+    "Biến môi trường mẫu trong project/.env.example không được kích hoạt nhầm quy tắc phát hiện secret."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "source_document": "harness/tasks/inbox/T-034-plan-harness-ui-cleanup.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-11-28T06:34:39.701Z"
+}

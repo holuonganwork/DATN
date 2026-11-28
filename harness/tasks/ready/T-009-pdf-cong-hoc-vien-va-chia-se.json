@@ -47,7 +47,6 @@
     "Gắn QR/link tới verifier.",
     "Phân quyền tải file theo issuer/holder.",
     "Tạo cổng học viên tối thiểu.",
-    "Thêm liên kết có thời hạn nếu thuộc MVP.",
     "Kiểm thử sửa một byte trong PDF.",
     "Không đưa PDF hoặc thông tin cá nhân đầy đủ lên chain."
   ],
@@ -66,7 +65,9 @@
     "Trang tải chứng chỉ.",
     "Cơ chế kiểm tra hash PDF."
   ],
-  "out_of_scope": [],
+  "out_of_scope": [
+    "Liên kết chia sẻ có thời hạn (UC-11) để sau MVP theo T-001."
+  ],
   "risks": [],
   "retry_policy": {
     "max_retries": 2,
