@@ -4,8 +4,10 @@
   "private": true,
   "description": "Off-chain business backend API for the training certificate issuance and verification platform",
   "scripts": {
+    "prebuild": "npm run build --workspace @certchain/credential-core",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/src/main.js",
+    "prestart:dev": "npm run build --workspace @certchain/credential-core",
     "start:dev": "nest start --watch",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"prisma/**/*.ts\"",
@@ -19,6 +21,7 @@
     "db:reset:test": "node scripts/reset-test-db.mjs"
   },
   "dependencies": {
+    "@certchain/credential-core": "0.1.0",
     "@nestjs/common": "^10.4.15",
     "@nestjs/config": "^3.3.0",
     "@nestjs/core": "^10.4.15",
@@ -27,8 +30,6 @@
     "@nestjs/platform-express": "^10.4.15",
     "@nestjs/swagger": "^8.1.0",
     "@nestjs/throttler": "^6.2.1",
-    "@noble/hashes": "^1.7.1",
-    "@openzeppelin/merkle-tree": "^1.0.7",
     "@prisma/client": "^6.5.0",
     "bcryptjs": "^2.4.3",
     "canonicalize": "^2.0.0",

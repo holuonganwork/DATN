@@ -8,7 +8,7 @@ import {
   computePayloadDigest,
   CredentialAnchor,
   CredentialPackage,
-} from "../credential-core";
+} from "@certchain/credential-core";
 import { VerificationService } from "./verification.service";
 
 describe("VerificationService (unit)", () => {

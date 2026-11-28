@@ -14,7 +14,7 @@ import {
   normalizeAddress,
   toRfc3339UtcSeconds,
   verifyMerkleProof,
-} from "../credential-core";
+} from "@certchain/credential-core";
 
 export type CheckStatus = "PASS" | "FAIL" | "UNAVAILABLE" | "SKIPPED";
 

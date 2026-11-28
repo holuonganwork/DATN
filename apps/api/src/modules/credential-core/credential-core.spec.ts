@@ -4,11 +4,14 @@ import {
   computeInputDigest,
   computeLeafHash,
   computePayloadDigest,
+  computePdfSha256,
   CredentialAnchor,
   CredentialPayload,
   generateCredentialCode,
   verifyMerkleProof,
-} from "./index";
+  verifyPdfSha256,
+} from "@certchain/credential-core";
+import vector from "@certchain/credential-core/fixtures/merkle-v1.json";
 
 describe("credential-core", () => {
   const baseAnchor: CredentialAnchor = {
@@ -92,7 +95,47 @@ describe("credential-core", () => {
   });
 
   describe("buildMerkleTree & verifyMerkleProof", () => {
-    it.each([1, 10, 100])("builds and verifies proofs for %i leaves", (count) => {
+    it("matches the shared vector and rejects a sibling's proof and a different batch", () => {
+      const items = vector.credentials.map(({ payload }) => ({
+        key: payload.credentialId,
+        anchor: vector.anchor,
+        payloadDigest: computePayloadDigest(payload),
+      }));
+      const tree = buildMerkleTree(items);
+      const [first, second] = vector.credentials;
+
+      expect(computePayloadDigest(vector.equivalentPayload)).toBe(first.payloadDigest);
+      expect(tree.root).toBe(vector.root);
+      for (const [index, credential] of vector.credentials.entries()) {
+        const { key, payloadDigest } = items[index];
+        expect(payloadDigest).toBe(credential.payloadDigest);
+        expect(tree.leaves[key]).toBe(credential.leaf);
+        expect(tree.proofs[key]).toEqual(credential.path);
+        expect(
+          verifyMerkleProof(
+            vector.anchor,
+            payloadDigest,
+            credential.path,
+            vector.root,
+            credential.leaf,
+          ),
+        ).toBe(true);
+      }
+
+      expect(verifyMerkleProof(vector.anchor, first.payloadDigest, second.path, vector.root)).toBe(
+        false,
+      );
+      expect(
+        verifyMerkleProof(
+          { ...vector.anchor, batchId: vector.otherBatchId },
+          first.payloadDigest,
+          first.path,
+          vector.root,
+        ),
+      ).toBe(false);
+    });
+
+    it.each([1, 10, 100, 1_000, 10_000])("builds and verifies proofs for %i leaves", (count) => {
       const payloads = Array.from({ length: count }, (_, idx) =>
         makePayload({
           credentialId: `crd_${idx + 1}`,
@@ -109,8 +152,12 @@ describe("credential-core", () => {
 
       const built = buildMerkleTree(items);
       expect(built.root).toMatch(/^0x[a-f0-9]{64}$/);
+      expect(Object.keys(built.leaves)).toHaveLength(count);
+      expect(Object.keys(built.proofs)).toHaveLength(count);
 
-      for (const item of items) {
+      const checkedItems =
+        count <= 100 ? items : [items[0], items[Math.floor(count / 2)], items[count - 1]];
+      for (const item of checkedItems) {
         const leaf = built.leaves[item.key];
         const proof = built.proofs[item.key];
         expect(leaf).toMatch(/^0x[a-f0-9]{64}$/);
@@ -161,6 +208,17 @@ describe("credential-core", () => {
         ),
       ).toBe(false);
     });
+  });
+
+  it("computes and checks the SHA-256 of exact file bytes", () => {
+    const bytes = Buffer.from("abc");
+    const digest = "0xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    expect(computePdfSha256(bytes)).toBe(digest);
+    expect(verifyPdfSha256(bytes, digest)).toBe(true);
+    expect(verifyPdfSha256(bytes, `0x${digest.slice(2).toUpperCase()}`)).toBe(true);
+    expect(verifyPdfSha256(Buffer.from("abc\n"), digest)).toBe(false);
+    expect(verifyPdfSha256(bytes, "0xabc")).toBe(false);
   });
 
   describe("generateCredentialCode", () => {
