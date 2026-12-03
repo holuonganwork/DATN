@@ -1,0 +1,23 @@
+{
+  "name": "@certchain/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/run-foundry.mjs build --sizes",
+    "test": "node scripts/run-foundry.mjs test -vv",
+    "test:parity": "node scripts/run-foundry.mjs test --match-contract MerkleParityTest -vvv",
+    "test:invariant": "node scripts/run-foundry.mjs test --match-contract CertChainRegistryInvariantTest -vv",
+    "fmt": "node scripts/run-foundry.mjs fmt",
+    "fmt:check": "node scripts/run-foundry.mjs fmt --check",
+    "export:abi": "node scripts/export-abi.mjs",
+    "check:abi": "node scripts/export-abi.mjs --check",
+    "verify:anvil": "node scripts/verify-anvil.mjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.6.1"
+  },
+  "devDependencies": {
+    "forge-std": "github:foundry-rs/forge-std#v1.9.7"
+  }
+}
