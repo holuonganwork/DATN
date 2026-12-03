@@ -1,0 +1,92 @@
+{
+  "run_id": "20261203175812-334b965c",
+  "task_id": "T-004",
+  "ok": true,
+  "manual_required": false,
+  "contract_sizes": {
+    "CertChainRegistry": {
+      "solc_version": "0.8.28",
+      "runtime_bytes": 8556,
+      "initcode_bytes": 8829
+    }
+  },
+  "test_summary": {
+    "suites_passed": 4,
+    "tests_passed": 16,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "breakdown": {
+      "unit_and_access_control": 7,
+      "merkle_parity_v1": 2,
+      "fuzz_256_runs": 3,
+      "stateful_invariant_64x32": 4
+    }
+  },
+  "anvil_deployment": {
+    "chain_id": 31337,
+    "network": "anvil",
+    "registry_address": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "deployer": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "abi_path": "project/contracts/abi/CertChainRegistry.abi.json"
+  },
+  "commands": [
+    {
+      "name": "contracts-fmt-check",
+      "kind": "execution",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-build",
+      "kind": "execution",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-test",
+      "kind": "execution",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-export-abi",
+      "kind": "execution",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-anvil-verify",
+      "kind": "execution",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-parity-test",
+      "kind": "validation",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-invariant-test",
+      "kind": "validation",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-anvil-e2e",
+      "kind": "validation",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-check-abi",
+      "kind": "validation",
+      "exit_code": 0
+    },
+    {
+      "name": "diff-check",
+      "kind": "validation",
+      "exit_code": 0
+    }
+  ],
+  "checks": [
+    "task_schema:ok",
+    "scope:ok",
+    "secrets:ok",
+    "quality:ok",
+    "commands:ok",
+    "event_log:ok"
+  ]
+}

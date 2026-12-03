@@ -1,0 +1,18 @@
+{
+  "networks": {
+    "31337": {
+      "name": "anvil",
+      "status": "deployed",
+      "contractName": "CertChainRegistry",
+      "registryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "manifestPath": "./31337.json"
+    },
+    "84532": {
+      "name": "base-sepolia",
+      "status": "pending_deployment",
+      "contractName": "CertChainRegistry",
+      "registryAddress": null,
+      "deployCommand": "forge script script/DeployRegistry.s.sol:DeployRegistry --rpc-url $BASE_SEPOLIA_RPC_URL --broadcast"
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 ## Tổ chức tài liệu
 
-- Các task triển khai sản phẩm tiếp theo (`T-003` → `T-011`) nằm trong `harness/tasks/ready/` (kèm mô tả nháp trong `harness/tasks/inbox/`); các task đã hoàn tất (`T-001`, `T-002`, `T-012` → `T-034`) nằm trong `harness/tasks/done/`.
+- Các task triển khai sản phẩm tiếp theo (`T-005` → `T-011`) nằm trong `harness/tasks/ready/` (kèm mô tả nháp trong `harness/tasks/inbox/`); các task đã hoàn tất (`T-001` → `T-004`, `T-012` → `T-036`) nằm trong `harness/tasks/done/`.
 - `T-012` quản lý việc vận hành harness và đã hoàn tất trong `harness/tasks/done/`.
 - `T-013` bổ sung quality profile, clean-code scan, validation/evidence gate và prompt quality loop; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
 - `T-014` cập nhật workflow bắt buộc `GRILL → PLAN → GOAL → EXECUTE → VALIDATE → FINALIZE` trong `AGENTS.md`; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
@@ -29,14 +29,17 @@
 - `T-033` bổ sung URL routing nhiều cấp qua `react-router-dom` cho `project/apps/web` (`/`, `/verify`, `/verify/:code`, `/directory`, `/standards`, `/login`, `/console/{overview,batches,credentials,catalog,admin,audit}`), bảo vệ `/console/*` qua `/login?redirect=...`, tự xác thực khi mở trực tiếp `/verify/:code`, thêm nút sao chép link xác thực trên phôi chứng chỉ và màn xác thực (`project/docs/decisions/0006-web-url-routing.md`).
 - `T-034` dọn dẹp Bước 0: sửa `harness.mjs` (tự động chuyển file sang `done/` và cập nhật `completed_tasks` trong `project-state.json`) và `secrets.mjs` (cho phép `.env.example`/`.env.sample` sạch) kèm 2 unit test mới; khép run treo `T-022`, chuyển `T-013`/`T-014`/`T-015`/`T-022` sang `done/`; đồng bộ ADR `0001`/`0002`, `project/README.md`, `project/.env.example` và các task `ready/` (`T-003`, `T-005`, `T-006`, `T-009`, `T-011`); sửa nhãn thuật toán `Keccak-256` / `StandardMerkleTree` (giữ nguyên PDF `SHA-256`) và mã Use Case (`UC-07`/`UC-08`/`UC-09`) trên `project/apps/web` + `DESIGN.md`.
 - `T-035` nâng cấp hệ thống đăng nhập thật: Backend `apps/api` cấp HttpOnly cookie (`certchain_access_token`) song song với Bearer JWT và bổ sung `POST /v1/auth/logout`; Frontend `apps/web` thay màn chọn vai trò bằng `LoginPage` nhập Email/Mật khẩu thật (khối điền nhanh chỉ hiện ở DEV, không tự submit), bật `credentials: "include"`, khôi phục phiên qua F5 bằng `GET /v1/auth/me` + `isAuthChecking`, thêm nút Đăng xuất, global `401` handler và lọc/bảo vệ RBAC đầy đủ trên Console (`project/docs/decisions/0007-real-auth-httponly-cookie-and-rbac.md`).
+- `T-036` rà soát toàn bộ đồ án và ghi nhận các hạng mục cần khắc phục của bản off-chain (`freeze` lô 1.000 dòng, khóa snapshot khi `approve`, race condition trạng thái lô, idempotency scope, `NODE_ENV=production` env check, hiển thị phạm vi xác thực off-chain, phân trang/lọc trên Web, PDF/QR thật) tại `harness/evidence/task-reports/T-036-20261128074714-1722cfec.md`.
+- `T-003` tách `@certchain/credential-core` thành package dùng chung tại `project/packages/credential-core` (Unicode NFC + JCS RFC 8785 + Keccak-256 + `StandardMerkleTree`, SHA-256 cho PDF, JSON Schema `credential-package.schema.json` và fixture `merkle-v1.json`, đã kiểm thử tới 10.000 leaf).
+- `T-004` hoàn thành Mốc 1 (Smart contract & mạng EVM) tại `project/contracts/`: triển khai `CertChainRegistry.sol` + `ICertChainRegistry.sol` (`Ownable2Step`, 1 địa chỉ registry, 1 ví `AUTHORIZED` cho mỗi issuer `ACTIVE`, `publishBatch` bất biến, `revokeCredential` theo leaf/proof, view helpers khớp 100% với `merkle-v1.json`); đạt toàn bộ 16 test Foundry (7 unit/access/error, 2 `MerkleParityTest`, 3 fuzz 256 runs, 4 stateful invariant 64×32 runs), xuất `abi/CertChainRegistry.abi.json` và deploy/verify live thành công trên Anvil `31337` (`0x5fbdb2315678afecb367f032d93f642f64180aa3`), kèm manifest sẵn sàng cho Base Sepolia `84532`.
 - Yêu cầu sản phẩm nằm trong `project/docs/requirements.md`.
 - Kiến thức nền và quyết định dùng chung nằm trong `harness/context/`.
 
 ## Tiến độ triển khai
 
-- Backend off-chain (`T-023`) đã hoàn thành, build và vượt qua toàn bộ quality gate (`format:check`, `lint`, `typecheck`, unit tests, E2E tests với PostgreSQL `certchain_test`, `build`).
-- Các task tích hợp blockchain/on-chain (`T-003`, `T-004`, `T-005`...) vẫn ở trạng thái tiếp theo, chưa triển khai smart contract hoặc EVM RPC.
-- Harness runtime đã có runner, event schema, task validator và test tự động; T-012, T-013, T-014, T-023, T-031, T-032, T-033, T-034 và T-035 đã được triển khai kiểm soát.
+- Backend off-chain (`T-023`) và lõi mật mã dùng chung (`T-003`) đã hoàn thành và vượt qua toàn bộ quality gate.
+- Smart contract (`T-004`, Mốc 1) đã hoàn thành, khớp test vector với `@certchain/credential-core` và chạy kiểm thử live trên Anvil `31337`. Các task tích hợp vào Backend/Frontend/Verifier/Worker (`T-005` → `T-011`) vẫn ở trạng thái sẵn sàng triển khai tiếp theo.
+- Harness runtime đã có runner, event schema, task validator và test tự động; `T-001` → `T-004`, `T-012` → `T-036` đã được triển khai kiểm soát.
 - Backend `project/apps/api` đã cài đặt Prettier/ESLint/TypeScript strict và Prisma migrations; `project/apps/web` đã sạch dữ liệu mẫu (`T-021`) và đã kết nối trực tiếp vào `project/apps/api` (`T-032`).
-- `project/apps/web` hiện giao tiếp HTTP thực với `project/apps/api` ở chế độ off-chain (`ISSUANCE_MODE=offchain`), sử dụng dữ liệu seed `--demo` trên PostgreSQL; quản lý ví EVM và neo giao dịch on-chain sẽ nối tiếp ở `T-004`/`T-005`.
+- `project/apps/web` hiện giao tiếp HTTP thực với `project/apps/api` ở chế độ off-chain (`ISSUANCE_MODE=offchain`), sử dụng dữ liệu seed `--demo` trên PostgreSQL; quản lý ví EVM và neo giao dịch on-chain sẽ nối tiếp ở `T-005`/`T-006` (kèm xử lý các nợ kỹ thuật từ `T-036`).
 - Cập nhật file này khi thay đổi trạng thái task hoặc khi có bằng chứng mới.
