@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "T-038",
+  "title": "Audit current product repository with ponytail-audit",
+  "status": "done",
+  "priority": "high",
+  "objective": "Audit the current CertChain product repository without changing product code; trace the main flows, validate concrete findings at the documented demo load, and deliver a ranked ponytail-audit report with harness evidence.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/requirements.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-038-ponytail-audit.md",
+      "harness/tasks/ready/T-038-ponytail-audit.json",
+      "harness/tasks/done/T-038-ponytail-audit.json",
+      "harness/state/",
+      "harness/runtime/",
+      "harness/evidence/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [],
+  "preconditions": [
+    "Kiểm tra cây làm việc hiện tại và bảo toàn thay đổi có sẵn."
+  ],
+  "implementation_notes": [
+    "Kết quả gate sản phẩm là bằng chứng audit. Dữ liệu E2E được tách khỏi cơ sở dữ liệu nghiệp vụ."
+  ],
+  "checklist": [
+    "Đọc mã theo luồng.",
+    "Thu kết quả kiểm tra.",
+    "Lưu báo cáo và bằng chứng."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Báo cáo bao quát API, Web, dữ liệu và các yêu cầu MVP, với phát hiện có vị trí và mức độ.",
+      "verification": "Kiểm tra báo cáo và dẫn chứng trong phiên audit."
+    },
+    {
+      "id": "AC-2",
+      "description": "Kết quả build và kiểm thử sản phẩm được ghi lại, kể cả kiểm tra bị giới hạn.",
+      "verification": "Đối chiếu kết quả lệnh, log và evidence JSON."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "web-validator",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "contracts-format",
+      "command": "npm.cmd run fmt:check",
+      "cwd": "project/contracts",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "contracts-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/contracts",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "contracts-tests",
+      "command": "npm.cmd test",
+      "cwd": "project/contracts",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    },
+    {
+      "name": "product-diff",
+      "command": "git diff --check HEAD -- project",
+      "cwd": ".",
+      "continue_on_error": true,
+      "timeout_ms": 180000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "harness-doctor",
+      "command": "node harness/runner/harness.mjs doctor"
+    },
+    {
+      "name": "audit-diff",
+      "command": "git diff --check -- harness/tasks/inbox/T-038-ponytail-audit.md harness/tasks/ready/T-038-ponytail-audit.json harness/evidence/"
+    }
+  ],
+  "deliverables": [
+    "Báo cáo rà soát trong harness/evidence/task-reports/ và bằng chứng trong harness/evidence/validation/."
+  ],
+  "out_of_scope": [
+    "Sửa mã sản phẩm.",
+    "Kiểm thử trên môi trường triển khai."
+  ],
+  "risks": [
+    "Assume a local thesis demo with several staff users and batches of 1,000 certificates.",
+    "No product fixes; existing T-037 changes must remain byte-for-byte unchanged.",
+    "Product gate failures are audit evidence and do not prevent completing a truthful report."
+  ],
+  "retry_policy": {
+    "max_retries": 0,
+    "retry_failed_commands": false
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "docs",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "manual_validation_required": false,
+  "completed_at": "2026-12-03T19:28:54.182Z"
+}

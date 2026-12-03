@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "id": "T-039",
+  "title": "Commit all pending task records",
+  "status": "done",
+  "priority": "high",
+  "objective": "Commit all pending task work to the local Git repository, including the audit records and required task bookkeeping, and verify that the working tree is clean.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/requirements.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-039-commit-all-task-records.md",
+      "harness/tasks/ready/T-039-commit-all-task-records.json",
+      "harness/tasks/done/T-039-commit-all-task-records.json",
+      "harness/state/",
+      "harness/runtime/",
+      "harness/evidence/"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-038"
+  ],
+  "preconditions": [
+    "User explicitly requested Commit all task.",
+    "T-037 is already committed; pending files are harness task/audit records.",
+    "All 24 pending files passed the harness secret scan."
+  ],
+  "implementation_notes": [
+    "Kết quả gate sản phẩm là bằng chứng audit. Dữ liệu E2E được tách khỏi cơ sở dữ liệu nghiệp vụ."
+  ],
+  "checklist": [
+    "Đọc mã theo luồng.",
+    "Thu kết quả kiểm tra.",
+    "Lưu báo cáo và bằng chứng."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "All pending task work is committed locally without changing product code.",
+      "verification": "Inspect local HEAD and final git status."
+    },
+    {
+      "id": "AC-2",
+      "description": "Staged diff, harness validation and task evidence pass; no push occurs.",
+      "verification": "Run log, task report and validation evidence."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "stage-all-task-records",
+      "command": "git add --all -- .",
+      "cwd": "."
+    },
+    {
+      "name": "staged-diff-check",
+      "command": "git diff --cached --check",
+      "cwd": "."
+    },
+    {
+      "name": "commit-task-records",
+      "command": "git commit -m \"chore(harness): commit audit and task records (T-038, T-039)\"",
+      "cwd": ".",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": "."
+    },
+    {
+      "name": "harness-doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": "."
+    }
+  ],
+  "deliverables": [
+    "Local Git commit containing all pending task records.",
+    "T-039 task report, validation evidence and finalized run."
+  ],
+  "out_of_scope": [
+    "Product source changes.",
+    "Pushing or publishing commits.",
+    "Changing the status or contents of the older unfinished audit run."
+  ],
+  "risks": [
+    "Harness bookkeeping changes during commit execution; include its finalized records by amending only the new local commit created for this task."
+  ],
+  "retry_policy": {
+    "max_retries": 0,
+    "retry_failed_commands": false
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "quality_profile": "docs",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "manual_validation_required": false,
+  "completed_at": "2026-12-03T19:48:26.467Z"
+}

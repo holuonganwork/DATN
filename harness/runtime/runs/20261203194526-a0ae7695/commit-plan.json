@@ -1,0 +1,6 @@
+{
+  "stage_all": true,
+  "commit_message": "chore(harness): commit audit and task records (T-038, T-039)",
+  "amend_only_new_local_commit": true,
+  "push": false
+}

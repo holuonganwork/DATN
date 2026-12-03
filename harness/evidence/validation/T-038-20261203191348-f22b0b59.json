@@ -1,0 +1,194 @@
+{
+  "task_id": "T-038",
+  "run_id": "20261203191348-f22b0b59",
+  "audit_completed": true,
+  "product_code_changed": false,
+  "baseline_files": 221,
+  "findings": {
+    "must_fix": 12,
+    "should_fix": 1
+  },
+  "execution_commands": [
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "exit_code": 0
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "exit_code": 0
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "exit_code": 0
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "exit_code": 0
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "exit_code": 0
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "exit_code": 0
+    },
+    {
+      "name": "web-validator",
+      "command": "node scripts/validate-web.mjs",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-format",
+      "command": "npm.cmd run fmt:check",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-build",
+      "command": "npm.cmd run build",
+      "exit_code": 0
+    },
+    {
+      "name": "contracts-tests",
+      "command": "npm.cmd test",
+      "exit_code": 0
+    },
+    {
+      "name": "product-diff",
+      "command": "git diff --check HEAD -- project",
+      "exit_code": 0
+    }
+  ],
+  "api_unit_tests": 34,
+  "api_e2e": {
+    "command": "npm.cmd run test:e2e",
+    "database": "certchain_audit_t038_test",
+    "exit_code": 0,
+    "suites": 2,
+    "tests": 14,
+    "duration_seconds": 30.59,
+    "includes_1000_credentials": true,
+    "database_removed": true,
+    "source": "Captured exec tool outputs from sessions 76200 and 99338; isolated test database only."
+  },
+  "contracts_tests": 16,
+  "reproductions": {
+    "null_optional_patch": {
+      "status": 500,
+      "errorCode": "VALIDATION_ERROR"
+    },
+    "invalid_calendar_date": {
+      "submitted": "2026-02-31T00:00:00Z",
+      "status": 201,
+      "stored": "2026-03-03T00:00:00Z"
+    },
+    "concurrent_same_key": {
+      "statuses": [
+        200,
+        409
+      ],
+      "laterReplay": "REVOKED",
+      "records": 1
+    },
+    "list_cap": {
+      "visible": 100,
+      "total": 101
+    },
+    "issuer_status_race": {
+      "firstCommitted": "REVOKED",
+      "finalStatus": "ACTIVE"
+    },
+    "stale_verification": {
+      "lookupCode": "CERT-NEW-FAIL",
+      "report": "VALID",
+      "shownHolder": "Original"
+    },
+    "changed_payload_old_verdict": {
+      "shownHolder": "Changed without verification",
+      "report": "VALID"
+    },
+    "revoke_report_refresh": {
+      "expectedCredentialId": "cred_audit_t038",
+      "comparedEntryId": "ent_audit_t038",
+      "verificationRefreshes": 0
+    },
+    "failed_logout": {
+      "session": null,
+      "serverLogout": false,
+      "notice": {
+        "tone": "success",
+        "message": "Đã đăng xuất khỏi hệ thống."
+      }
+    },
+    "malformed_json_render": {
+      "error": "Objects are not valid as a React child (found: object with keys {unexpected}). If you meant to render a collection of children, use an array instead."
+    }
+  },
+  "jwt_expiry": {
+    "configured": "120",
+    "tokenLifetimeSeconds": 0,
+    "cookieLifetimeMs": 120000
+  },
+  "reissue_ui": {
+    "status": "REVOKED",
+    "reissueButtonVisible": false
+  },
+  "dependency_check": {
+    "command": "npm.cmd ls vite @vitejs/plugin-react --all",
+    "exitCode": 1,
+    "stdout": "certificate-web@0.1.0 F:\\DATN\\project\\apps\\web\n├─┬ @vitejs/plugin-react@4.7.0\n│ └── vite@8.3.8 deduped invalid: \"^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0\" from node_modules/@vitejs/plugin-react\n└── vite@8.3.8 invalid: \"^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0\" from node_modules/@vitejs/plugin-react\n\n",
+    "stderr": "npm error code ELSPROBLEMS\nnpm error invalid: vite@8.3.8 F:\\DATN\\project\\apps\\web\\node_modules\\vite\nnpm error A complete log of this run can be found in: C:\\Users\\anho2\\AppData\\Local\\npm-cache\\_logs\\2026-12-03T19_26_24_358Z-debug-0.log\n"
+  },
+  "offline_install_probe": {
+    "command": "npm.cmd ci --dry-run --ignore-scripts --offline",
+    "exit_code": 1,
+    "reason": "ENOTCACHED: registry metadata unavailable offline; no clean install claimed."
+  },
+  "limitations": [
+    "No browser E2E",
+    "No live RPC or deployment checks",
+    "No production-scale load",
+    "Dependency internals and visual design not audited"
+  ],
+  "harness_validation": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "task_schema",
+        "ok": true
+      },
+      {
+        "name": "scope",
+        "ok": true
+      },
+      {
+        "name": "secrets",
+        "ok": true
+      },
+      {
+        "name": "quality",
+        "ok": true
+      },
+      {
+        "name": "commands",
+        "ok": true
+      },
+      {
+        "name": "event_log",
+        "ok": true
+      }
+    ],
+    "initial_attempt": "Failed only because a quality_reviewed event used unsupported phase review; the event was corrected to execute and validation then passed.",
+    "prior_active_state": "idle; T-037 completion preserved"
+  },
+  "product_preservation": {
+    "files_checked": 221,
+    "changed_files": []
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "changed": [
+    "project/apps/api/test/hardening.e2e-spec.ts"
+  ],
+  "observation": "Audit commands do not write source files. A pre-existing T-037 E2E test changed externally during the audit."
+}

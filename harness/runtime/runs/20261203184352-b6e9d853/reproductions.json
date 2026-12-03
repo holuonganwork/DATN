@@ -1,0 +1,37 @@
+[
+  {
+    "name": "issuer_reactivation_race",
+    "confirmed": true,
+    "detail": "Concurrent SUSPENDED -> REVOKED and SUSPENDED -> ACTIVE requests both succeed; final status ACTIVE."
+  },
+  {
+    "name": "jwt_numeric_duration",
+    "confirmed": true,
+    "detail": "JWT_EXPIRES_IN=120 gives a JWT lifetime of 0 whole seconds and a cookie lifetime of 120 seconds."
+  },
+  {
+    "name": "stale_verification",
+    "confirmed": true,
+    "detail": "A network error keeps VALID; editing holder updates the displayed package while the old VALID report remains. Real App handler bodies were executed."
+  },
+  {
+    "name": "malformed_package_render",
+    "confirmed": true,
+    "detail": "A package with payload.holder={forged:\"name\"} passes the App presence check and crashes PublicVerifierView rendering, even with an INVALID report."
+  },
+  {
+    "name": "route_double_decode",
+    "confirmed": true,
+    "detail": "React Router already decodes /verify/%25 to code=%; the extra App decodeURIComponent throws URIError."
+  },
+  {
+    "name": "whitespace_course",
+    "confirmed": true,
+    "detail": "CreateCourseDto accepts a two-space course name; normalization stores empty text, batch policy passes, and the resulting package fails verifier schema."
+  },
+  {
+    "name": "list_truncation",
+    "confirmed": true,
+    "detail": "The credentials list makes exactly one pageSize=100 request; records 101..1000 cannot reach filtering or actions."
+  }
+]

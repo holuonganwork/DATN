@@ -1,0 +1,52 @@
+{
+  "null_optional_patch": {
+    "status": 500,
+    "errorCode": "VALIDATION_ERROR"
+  },
+  "invalid_calendar_date": {
+    "submitted": "2026-02-31T00:00:00Z",
+    "status": 201,
+    "stored": "2026-03-03T00:00:00Z"
+  },
+  "concurrent_same_key": {
+    "statuses": [
+      200,
+      409
+    ],
+    "laterReplay": "REVOKED",
+    "records": 1
+  },
+  "list_cap": {
+    "visible": 100,
+    "total": 101
+  },
+  "issuer_status_race": {
+    "firstCommitted": "REVOKED",
+    "finalStatus": "ACTIVE"
+  },
+  "stale_verification": {
+    "lookupCode": "CERT-NEW-FAIL",
+    "report": "VALID",
+    "shownHolder": "Original"
+  },
+  "changed_payload_old_verdict": {
+    "shownHolder": "Changed without verification",
+    "report": "VALID"
+  },
+  "revoke_report_refresh": {
+    "expectedCredentialId": "cred_audit_t038",
+    "comparedEntryId": "ent_audit_t038",
+    "verificationRefreshes": 0
+  },
+  "failed_logout": {
+    "session": null,
+    "serverLogout": false,
+    "notice": {
+      "tone": "success",
+      "message": "Đã đăng xuất khỏi hệ thống."
+    }
+  },
+  "malformed_json_render": {
+    "error": "Objects are not valid as a React child (found: object with keys {unexpected}). If you meant to render a collection of children, use an array instead."
+  }
+}

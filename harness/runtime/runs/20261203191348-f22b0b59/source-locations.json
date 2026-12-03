@@ -1,0 +1,138 @@
+{
+  "project/apps/api/src/modules/organizations/organizations.service.ts": [
+    {
+      "line": 203,
+      "text": "async updateStatus("
+    },
+    {
+      "line": 67,
+      "text": "const existing = await this.prisma.organization.findUnique({ where: { code } });"
+    },
+    {
+      "line": 166,
+      "text": "const existing = await this.prisma.organization.findUnique({ where: { id } });"
+    },
+    {
+      "line": 209,
+      "text": "const existing = await this.prisma.organization.findUnique({ where: { id } });"
+    },
+    {
+      "line": 172,
+      "text": "const org = await tx.organization.update({"
+    },
+    {
+      "line": 228,
+      "text": "const org = await tx.organization.update({"
+    }
+  ],
+  "project/apps/web/src/App.tsx": [
+    {
+      "line": 343,
+      "text": "async function verifyPackageNow(pkg: CredentialPackage): Promise<void> {"
+    },
+    {
+      "line": 358,
+      "text": "async function handleCodeSearch(codeInput: string): Promise<void> {"
+    },
+    {
+      "line": 448,
+      "text": "function handleInspectorTextChange(text: string) {"
+    },
+    {
+      "line": 476,
+      "text": "async function handleJsonFileUpload(event: ChangeEvent<HTMLInputElement>) {"
+    },
+    {
+      "line": 543,
+      "text": "async function handleLogout(): Promise<void> {"
+    },
+    {
+      "line": 575,
+      "text": "if (activePackage?.payload.credentialId === target.batchEntryId) {"
+    }
+  ],
+  "project/apps/web/src/domain/constants.ts": [
+    {
+      "line": 100,
+      "text": "VALID: {"
+    },
+    {
+      "line": 107,
+      "text": "INVALID: {"
+    }
+  ],
+  "project/apps/web/src/services/api.ts": [
+    {
+      "line": 21,
+      "text": "const LIST = \"page=1&pageSize=100\";"
+    },
+    {
+      "line": 205,
+      "text": "export async function loadWorkspace(user: SessionUser | null): Promise<AppState> {"
+    }
+  ],
+  "project/apps/web/src/pages/public/PublicVerifierPage.tsx": [
+    {
+      "line": 266,
+      "text": "<h3>{activePackage.payload.holder}</h3>"
+    }
+  ],
+  "project/apps/web/src/features/issuer/IssuerCredentialsTab.tsx": [
+    {
+      "line": 150,
+      "text": "{cred.status === \"ISSUED\" && ("
+    }
+  ],
+  "project/apps/api/src/modules/batches/dto/upsert-batch-entry.dto.ts": [
+    {
+      "line": 17,
+      "text": "@IsDateString()"
+    },
+    {
+      "line": 22,
+      "text": "@IsDateString()"
+    }
+  ],
+  "project/apps/api/src/modules/courses/dto/update-course.dto.ts": [
+    {
+      "line": 11,
+      "text": "name?: string;"
+    }
+  ],
+  "project/apps/api/src/modules/courses/courses.service.ts": [
+    {
+      "line": 167,
+      "text": "...(dto.name !== undefined ? { name: normalizeText(dto.name) } : {}),"
+    }
+  ],
+  "project/apps/api/src/common/idempotency/idempotency.service.ts": [
+    {
+      "line": 64,
+      "text": "const inside = await tx.idempotencyRecord.findUnique({"
+    },
+    {
+      "line": 78,
+      "text": "const result = await params.run(tx);"
+    },
+    {
+      "line": 94,
+      "text": "if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === \"P2002\") {"
+    }
+  ],
+  "project/apps/api/src/modules/auth/auth-cookie.ts": [
+    {
+      "line": 22,
+      "text": "const unit = match[2] ?? \"s\";"
+    }
+  ],
+  "project/apps/web/package.json": [
+    {
+      "line": 19,
+      "text": "\"@vitejs/plugin-react\": \"^4.3.3\","
+    },
+    {
+      "line": 21,
+      "text": "\"vite\": \"^8.3.8\""
+    }
+  ]
+}

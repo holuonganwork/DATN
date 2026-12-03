@@ -1,0 +1,6 @@
+{
+  "command": "npm.cmd ls vite @vitejs/plugin-react --all",
+  "exitCode": 1,
+  "stdout": "certificate-web@0.1.0 F:\\DATN\\project\\apps\\web\n├─┬ @vitejs/plugin-react@4.7.0\n│ └── vite@8.3.8 deduped invalid: \"^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0\" from node_modules/@vitejs/plugin-react\n└── vite@8.3.8 invalid: \"^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0\" from node_modules/@vitejs/plugin-react\n\n",
+  "stderr": "npm error code ELSPROBLEMS\nnpm error invalid: vite@8.3.8 F:\\DATN\\project\\apps\\web\\node_modules\\vite\nnpm error A complete log of this run can be found in: C:\\Users\\anho2\\AppData\\Local\\npm-cache\\_logs\\2026-12-03T19_26_24_358Z-debug-0.log\n"
+}

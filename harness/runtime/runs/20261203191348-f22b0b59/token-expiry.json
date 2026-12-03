@@ -1,0 +1,5 @@
+{
+  "configured": "120",
+  "tokenLifetimeSeconds": 0,
+  "cookieLifetimeMs": 120000
+}

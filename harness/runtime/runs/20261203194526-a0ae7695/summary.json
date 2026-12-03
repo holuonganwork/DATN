@@ -1,0 +1,132 @@
+{
+  "run_id": "20261203194526-a0ae7695",
+  "task_id": "T-039",
+  "status": "passed",
+  "started_at": "2026-12-03T19:45:26.304Z",
+  "completed_at": "2026-12-03T19:48:26.467Z",
+  "phase": "finalize",
+  "files_changed": [
+    "harness/evidence/task-reports/T-039-20261203194526-a0ae7695.md",
+    "harness/evidence/validation/T-039-20261203194526-a0ae7695.json"
+  ],
+  "internal_files_changed": [
+    "harness/runtime/runs/20261203194526-a0ae7695/events.jsonl",
+    "harness/runtime/runs/20261203194526-a0ae7695/run.json",
+    "harness/state/active-task.json",
+    "harness/state/project-state.json"
+  ],
+  "execution": {
+    "ok": true,
+    "manual_required": false,
+    "commands": [
+      {
+        "kind": "execution",
+        "index": 0,
+        "attempt": 0,
+        "name": "stage-all-task-records",
+        "command": "git add --all -- .",
+        "started_at": "2026-12-03T19:47:46.537Z",
+        "finished_at": "2026-12-03T19:47:46.765Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "",
+        "stderr": "warning: in the working copy of 'harness/state/active-task.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/state/project-state.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/evidence/task-reports/T-038-20261203191348-f22b0b59.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/evidence/validation/T-038-20261203191348-f22b0b59.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/events.jsonl', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/external-source-changes.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/product-baseline.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/reproduce.mjs', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/reproductions.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203184352-b6e9d853/run.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/events.jsonl', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/npm-peer-check.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/prior-state.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/product-baseline.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/product-preservation.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/reissue-ui.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/reproduce.cjs', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/reproductions.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/run.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/source-locations.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/summary.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203191348-f22b0b59/token-expiry.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203194526-a0ae7695/commit-plan.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203194526-a0ae7695/events.jsonl', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/runtime/runs/20261203194526-a0ae7695/run.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/tasks/done/T-038-ponytail-audit.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/tasks/inbox/T-038-ponytail-audit.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/tasks/inbox/T-039-commit-all-task-records.md', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/tasks/ready/T-039-commit-all-task-records.json', LF will be replaced by CRLF the next time Git touches it\n",
+        "stdout_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/001-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/001-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 1,
+        "attempt": 0,
+        "name": "staged-diff-check",
+        "command": "git diff --cached --check",
+        "started_at": "2026-12-03T19:47:46.773Z",
+        "finished_at": "2026-12-03T19:47:46.973Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/002-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/002-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 2,
+        "attempt": 0,
+        "name": "commit-task-records",
+        "command": "git commit -m \"chore(harness): commit audit and task records (T-038, T-039)\"",
+        "started_at": "2026-12-03T19:47:46.980Z",
+        "finished_at": "2026-12-03T19:47:47.821Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "[Build-BE ebb4365] chore(harness): commit audit and task records (T-038, T-039)\n 29 files changed, 3112 insertions(+), 7 deletions(-)\n create mode 100644 harness/evidence/task-reports/T-038-20261203191348-f22b0b59.md\n create mode 100644 harness/evidence/validation/T-038-20261203191348-f22b0b59.json\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/events.jsonl\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/external-source-changes.json\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/product-baseline.json\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/reproduce.mjs\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/reproductions.json\n create mode 100644 harness/runtime/runs/20261203184352-b6e9d853/run.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/events.jsonl\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/npm-peer-check.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/prior-state.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/product-baseline.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/product-preservation.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/reissue-ui.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/reproduce.cjs\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/reproductions.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/run.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/source-locations.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/summary.json\n create mode 100644 harness/runtime/runs/20261203191348-f22b0b59/token-expiry.json\n create mode 100644 harness/runtime/runs/20261203194526-a0ae7695/commit-plan.json\n create mode 100644 harness/runtime/runs/20261203194526-a0ae7695/events.jsonl\n create mode 100644 harness/runtime/runs/20261203194526-a0ae7695/run.json\n create mode 100644 harness/tasks/done/T-038-ponytail-audit.json\n create mode 100644 harness/tasks/inbox/T-038-ponytail-audit.md\n create mode 100644 harness/tasks/inbox/T-039-commit-all-task-records.md\n create mode 100644 harness/tasks/ready/T-039-commit-all-task-records.json\n",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/003-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261203194526-a0ae7695/commands/003-execution-0.stderr.log"
+      }
+    ]
+  },
+  "validation": {
+    "ok": true,
+    "manual_required": false,
+    "changed_files": [
+      "harness/runtime/runs/20261203194526-a0ae7695/events.jsonl",
+      "harness/runtime/runs/20261203194526-a0ae7695/run.json",
+      "harness/evidence/task-reports/T-039-20261203194526-a0ae7695.md",
+      "harness/evidence/validation/T-039-20261203194526-a0ae7695.json"
+    ],
+    "checks": [
+      {
+        "name": "task_schema",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "scope",
+        "ok": true,
+        "errors": [],
+        "files": [
+          "harness/runtime/runs/20261203194526-a0ae7695/events.jsonl",
+          "harness/runtime/runs/20261203194526-a0ae7695/run.json",
+          "harness/evidence/task-reports/T-039-20261203194526-a0ae7695.md",
+          "harness/evidence/validation/T-039-20261203194526-a0ae7695.json"
+        ]
+      },
+      {
+        "name": "secrets",
+        "ok": true,
+        "findings": []
+      },
+      {
+        "name": "quality",
+        "ok": true,
+        "errors": [],
+        "warnings": [],
+        "findings": []
+      },
+      {
+        "name": "commands",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "event_log",
+        "ok": true,
+        "errors": [],
+        "count": 15
+      }
+    ]
+  },
+  "remaining_risks": [],
+  "evidence": {
+    "required": true,
+    "report": "harness/evidence/task-reports/T-039-20261203194526-a0ae7695.md",
+    "validation": "harness/evidence/validation/T-039-20261203194526-a0ae7695.json",
+    "missing": []
+  }
+}
