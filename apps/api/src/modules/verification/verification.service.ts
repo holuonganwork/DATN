@@ -139,7 +139,7 @@ export class VerificationService {
         expiresAt: cred.expiresAt ? toRfc3339UtcSeconds(cred.expiresAt) : null,
         status: cred.status,
         revokedAt: cred.revokedAt?.toISOString() ?? null,
-        revokedReason: cred.revocationReason,
+        revokedReason: null,
         reissuedFromId: cred.reissuedFromId,
         reissuedToCode: cred.reissuedTo?.code ?? null,
         organization: {
@@ -399,7 +399,7 @@ export class VerificationService {
             key: "revocation",
             label: "Trạng thái thu hồi / cấp lại",
             status: "FAIL",
-            detail: `Chứng chỉ đã bị thu hồi (${credential.revocationReason ?? "không rõ lý do"})`,
+            detail: "Chứng chỉ đã bị thu hồi bởi đơn vị phát hành",
           });
         } else if (credential.status === CredentialStatus.SUPERSEDED) {
           checks.push({

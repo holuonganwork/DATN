@@ -28,5 +28,22 @@ export const validateEnv = (raw: Record<string, unknown>): AppEnv => {
       .join("; ");
     throw new Error(`Invalid environment configuration: ${issues}`);
   }
+
+  if (parsed.data.NODE_ENV === "production") {
+    const rawDbUrl = typeof raw.DATABASE_URL === "string" ? raw.DATABASE_URL.trim() : "";
+    if (!rawDbUrl || rawDbUrl === DEFAULT_DEV_DB) {
+      throw new Error(
+        "Invalid environment configuration: DATABASE_URL must be explicitly provided and cannot use the dev default in production",
+      );
+    }
+
+    const rawSigningKey = typeof raw.JWT_SIGNING_KEY === "string" ? raw.JWT_SIGNING_KEY.trim() : "";
+    if (!rawSigningKey || rawSigningKey.length < 32 || rawSigningKey === DEFAULT_DEV_SIGNING_KEY) {
+      throw new Error(
+        "Invalid environment configuration: JWT_SIGNING_KEY must be at least 32 characters and cannot use the dev default in production",
+      );
+    }
+  }
+
   return parsed.data;
 };

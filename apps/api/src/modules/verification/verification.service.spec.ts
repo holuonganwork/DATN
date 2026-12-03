@@ -92,4 +92,72 @@ describe("VerificationService (unit)", () => {
     expect(byKey.on_chain_anchor).toBe("SKIPPED");
     expect(byKey.pdf_sha256).toBe("SKIPPED");
   });
+
+  it("hides internal revocationReason in verifyByCode and verifyPackage public responses", async () => {
+    const pkg = makeValidPackage();
+    const internalNote = "Ghi chú nội bộ: sai điểm nhập từ phòng đào tạo";
+
+    const mockPrisma = {
+      credential: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: pkg.payload.credentialId,
+          code: "CERT-ABCD-1234",
+          organizationId: pkg.anchor.issuerId,
+          batchId: pkg.anchor.batchId,
+          status: "REVOKED",
+          payloadDigest: computePayloadDigest(pkg.payload),
+          leaf: pkg.proof.leaf,
+          issuedAt: new Date(pkg.payload.issuedAt),
+          expiresAt: null,
+          revokedAt: new Date("2026-11-14T09:00:00Z"),
+          revocationReason: internalNote,
+          reissuedFromId: null,
+          reissuedTo: null,
+          organization: {
+            id: pkg.anchor.issuerId,
+            code: "ORG_UNIT",
+            displayName: "Đơn vị mẫu",
+          },
+          batch: {
+            id: pkg.anchor.batchId,
+            code: "BATCH-001",
+            organizationId: pkg.anchor.issuerId,
+            status: "CONFIRMED",
+            anchorChainId: chainId,
+            anchorRegistryAddress: registryAddress,
+            merkleRoot: pkg.proof.root,
+            course: { code: "CRS-1" },
+          },
+          batchEntry: {
+            holderNameSnapshot: pkg.payload.holder,
+            courseNameSnapshot: pkg.payload.courseName,
+            result: pkg.payload.result,
+            payloadJson: pkg.payload,
+            proofJson: pkg.proof.path,
+          },
+        }),
+      },
+      batch: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: pkg.anchor.batchId,
+          code: "BATCH-001",
+          organizationId: pkg.anchor.issuerId,
+          status: "CONFIRMED",
+          merkleRoot: pkg.proof.root,
+        }),
+      },
+    } as unknown as PrismaService;
+
+    const service = new VerificationService(mockPrisma, mockConfig, clock);
+    const byCode = await service.verifyByCode("CERT-ABCD-1234");
+
+    expect(byCode.credential.status).toBe("REVOKED");
+    expect(byCode.credential.revokedReason).toBeNull();
+    expect(byCode.verification.result).toBe("REVOKED");
+
+    const revocationCheck = byCode.verification.checks.find((c) => c.key === "revocation");
+    expect(revocationCheck?.status).toBe("FAIL");
+    expect(revocationCheck?.detail).not.toContain(internalNote);
+    expect(JSON.stringify(byCode)).not.toContain(internalNote);
+  });
 });

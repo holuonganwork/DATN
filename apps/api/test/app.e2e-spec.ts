@@ -6,11 +6,13 @@ import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/app.setup";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { assertSafeTestDatabaseUrl } from "./test-db-guard";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL =
     "postgresql://certuser:certdb@localhost:5433/certchain_test?schema=public";
 }
+assertSafeTestDatabaseUrl(process.env.DATABASE_URL);
 
 const makePass = (tag: string): string => ["E2e", tag, "2026"].join("@");
 

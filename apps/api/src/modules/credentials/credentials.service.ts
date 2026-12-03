@@ -233,13 +233,26 @@ export class CredentialsService {
     correlationId: string,
   ): Promise<CredentialResponse> {
     const reason = normalizeText(dto.reason);
+    const credHeader = await this.prisma.credential.findUnique({
+      where: { id: credentialId },
+      select: { id: true, organizationId: true },
+    });
+    if (!credHeader) {
+      throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, "Không tìm thấy chứng chỉ");
+    }
+    assertOrgScope(actor, credHeader.organizationId);
 
     return this.idempotencyService.executeInTransaction<CredentialResponse>({
+      organizationId: credHeader.organizationId,
       scope: `credential:revoke:${credentialId}`,
       idempotencyKey,
       requestBody: { credentialId, reason },
       statusCode: HttpStatus.OK,
+      authorize: () => {
+        assertOrgScope(actor, credHeader.organizationId);
+      },
       run: async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "credentials" WHERE "id" = ${credentialId} FOR UPDATE`;
         const cred = await tx.credential.findUnique({
           where: { id: credentialId },
           include: {
@@ -293,13 +306,24 @@ export class CredentialsService {
           );
         }
 
-        const updated = await tx.credential.update({
-          where: { id: cred.id },
+        const updatedCount = await tx.credential.updateMany({
+          where: { id: cred.id, status: CredentialStatus.ISSUED },
           data: {
             status: CredentialStatus.REVOKED,
             revokedAt: receipt.confirmedAt,
             revocationReason: reason,
           },
+        });
+        if (updatedCount.count === 0) {
+          throw new AppError(
+            HttpStatus.CONFLICT,
+            ERROR_CODES.INVALID_STATE_TRANSITION,
+            "Trạng thái chứng chỉ đã thay đổi, không thể thu hồi",
+          );
+        }
+
+        const updated = await tx.credential.findUniqueOrThrow({
+          where: { id: cred.id },
           include: CREDENTIAL_INCLUDE,
         });
 
@@ -337,7 +361,21 @@ export class CredentialsService {
     const cleanReason = normalizeText(dto.reason);
     const cleanHolder = dto.holderName ? normalizeText(dto.holderName) : undefined;
 
+    const sourceHeader = await this.prisma.credential.findUnique({
+      where: { id: credentialId },
+      select: { id: true, organizationId: true },
+    });
+    if (!sourceHeader) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy chứng chỉ gốc để cấp lại",
+      );
+    }
+    assertOrgScope(actor, sourceHeader.organizationId);
+
     return this.idempotencyService.executeInTransaction<CredentialResponse>({
+      organizationId: sourceHeader.organizationId,
       scope: `credential:reissue:${credentialId}`,
       idempotencyKey,
       requestBody: {
@@ -348,7 +386,11 @@ export class CredentialsService {
         reason: cleanReason,
       },
       statusCode: HttpStatus.CREATED,
+      authorize: () => {
+        assertOrgScope(actor, sourceHeader.organizationId);
+      },
       run: async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "credentials" WHERE "id" = ${credentialId} FOR UPDATE`;
         const source = await tx.credential.findUnique({
           where: { id: credentialId },
           include: {
