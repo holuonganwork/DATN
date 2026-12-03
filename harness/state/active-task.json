@@ -1,5 +1,9 @@
 {
-  "task": null,
-  "status": "idle",
-  "updated_at": "2026-12-03T18:02:54.441Z"
+  "schema_version": 1,
+  "run_id": "20261203191348-f22b0b59",
+  "task_id": "T-038",
+  "task_file": "harness/tasks/ready/T-038-ponytail-audit.json",
+  "status": "active",
+  "phase": "start",
+  "updated_at": "2026-12-03T19:13:48.571Z"
 }

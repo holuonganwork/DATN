@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "T-037",
+  "title": "Ghi Phase2.md và vá 7 lỗi lõi Backend từ T-036",
+  "status": "done",
+  "priority": "high",
+  "objective": "Ghi lại toàn bộ quyết định Giai đoạn 2 vào project/docs/Phase2.md và xử lý dứt điểm 7 lỗi lõi Backend từ báo cáo rà soát T-036 trước khi triển khai T-005.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/evidence/task-reports/T-036-20261128074714-1722cfec.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/docs/Phase2.md",
+      "project/packages/credential-core/",
+      "project/apps/api/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-037-backend-hardening-and-phase2-decisions.md",
+      "harness/tasks/ready/T-037-backend-hardening-and-phase2-decisions.json",
+      "harness/tasks/done/T-037-backend-hardening-and-phase2-decisions.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-004",
+    "T-036"
+  ],
+  "preconditions": [
+    "GRILL Giai đoạn 2 (Q1–Q5) đã được người dùng xác nhận.",
+    "Container PostgreSQL certchain-postgres đang chạy trên cổng 5433."
+  ],
+  "implementation_notes": [
+    "Bổ sung verifyMerkleLeafProof trong @certchain/credential-core để freeze xác minh nhanh toàn bộ leaf/proof đã tạo ở validate() trong vài mili-giây.",
+    "Dùng bulk UNNEST SQL trong validate() và bulk createMany trong freeze() để lô 1.000 dòng hoàn tất nhanh, không chạm timeout P2028."
+  ],
+  "checklist": [
+    "Ghi project/docs/Phase2.md tổng hợp Q1–Q5 và các quyết định đã xác nhận.",
+    "Thêm verifyMerkleLeafProof vào credential-core và unit test đi kèm.",
+    "Sửa freeze dùng snapshot đã duyệt và tối ưu bulk SQL/createMany cho lô 1.000 dòng.",
+    "Sửa race condition chuyển trạng thái lô và thu hồi bằng updateMany có điều kiện trong transaction.",
+    "Phân vùng idempotency theo organizationId và kiểm tra quyền tổ chức trước khi trả cache.",
+    "Chặn fallback env mặc định ở NODE_ENV=production và bảo vệ TEST_DATABASE_URL.",
+    "Ẩn revocationReason khỏi cổng xác thực/tra cứu công khai.",
+    "Viết unit tests và E2E tests (bao gồm luồng 1.000 chứng chỉ) rồi chạy qua harness."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "project/docs/Phase2.md ghi đầy đủ 5 câu hỏi GRILL (Q1–Q5), phương án chọn và phạm vi T-037/T-005/T-006.",
+      "verification": "Kiểm tra file project/docs/Phase2.md."
+    },
+    {
+      "id": "AC-2",
+      "description": "Lô 1.000 chứng chỉ chạy thành công validate -> approve -> freeze -> publish; sửa khóa học/học viên sau approve không làm thay đổi merkleRoot khi freeze.",
+      "verification": "E2E test trên PostgreSQL certchain_test."
+    },
+    {
+      "id": "AC-3",
+      "description": "Chống race condition, phân vùng & kiểm tra quyền trước idempotency, chặn env default ở production, chặn DB non-test ở E2E/reset, và ẩn revocationReason trên cổng công khai đều có unit/E2E test chứng minh.",
+      "verification": "Chạy toàn bộ execution_commands và validation_commands qua harness."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "core-format",
+      "command": "npm.cmd exec --offline -- prettier --check --config apps/api/.prettierrc packages/credential-core/src",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "core-lint",
+      "command": "npm.cmd exec --offline -- eslint --config apps/api/eslint.config.mjs packages/credential-core/src",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "core-build",
+      "command": "npm.cmd run build --workspace @certchain/credential-core",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "api-unit-regression",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 240000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "project/docs/Phase2.md",
+    "Hàm verifyMerkleLeafProof trong @certchain/credential-core",
+    "7 bản vá lõi Backend trong project/apps/api/ kèm unit & E2E tests"
+  ],
+  "out_of_scope": [
+    "Tích hợp smart contract / viem / bảng blockchain (thuộc T-005).",
+    "Thay đổi giao diện Web (thuộc T-006)."
+  ],
+  "risks": [
+    "Lô 1.000 dòng cần thời gian dựng StandardMerkleTree trong validate(), nên phải đảm bảo timeout transaction hợp lý và bulk SQL."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-037-backend-hardening-and-phase2-decisions.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-03T19:12:24.739Z"
+}

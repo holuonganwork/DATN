@@ -1,0 +1,50 @@
+{
+  "run_id": "20261203183020-a78b30f7",
+  "task_id": "T-037",
+  "ok": true,
+  "manual_required": false,
+  "test_summary": {
+    "unit": {
+      "suites_passed": 6,
+      "tests_passed": 34,
+      "tests_failed": 0
+    },
+    "e2e": {
+      "database": "certchain_test",
+      "suites_passed": 2,
+      "tests_passed": 14,
+      "tests_failed": 0,
+      "includes_1000_credential_batch": true
+    }
+  },
+  "fixes_verified": [
+    "T-036#3_approve_to_freeze_snapshot_immutability",
+    "T-036#4_atomic_batch_and_credential_state_transitions",
+    "T-036#5_1000_entry_validate_and_freeze_bulk_operations",
+    "T-036#7_production_env_rejects_dev_defaults",
+    "T-036#8_org_scoped_idempotency_and_auth_before_replay",
+    "T-036#10_test_database_url_guard",
+    "T-036#14_hide_internal_revocation_reason_publicly"
+  ],
+  "commands": [
+    { "name": "core-format", "kind": "execution", "exit_code": 0 },
+    { "name": "core-lint", "kind": "execution", "exit_code": 0 },
+    { "name": "core-build", "kind": "execution", "exit_code": 0 },
+    { "name": "api-format", "kind": "execution", "exit_code": 0 },
+    { "name": "api-lint", "kind": "execution", "exit_code": 0 },
+    { "name": "api-typecheck", "kind": "execution", "exit_code": 0 },
+    { "name": "api-unit", "kind": "execution", "exit_code": 0 },
+    { "name": "api-build", "kind": "execution", "exit_code": 0 },
+    { "name": "api-unit-regression", "kind": "validation", "exit_code": 0 },
+    { "name": "api-e2e", "kind": "validation", "exit_code": 0 },
+    { "name": "diff-check", "kind": "validation", "exit_code": 0 }
+  ],
+  "checks": [
+    "task_schema:ok",
+    "scope:ok",
+    "secrets:ok",
+    "quality:ok",
+    "commands:ok",
+    "event_log:ok"
+  ]
+}

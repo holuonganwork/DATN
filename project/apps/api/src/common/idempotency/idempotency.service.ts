@@ -12,12 +12,26 @@ export class IdempotencyService {
   constructor(private readonly prisma: PrismaService) {}
 
   async executeInTransaction<T>(params: {
+    organizationId: string;
     scope: string;
     idempotencyKey: string | undefined;
     requestBody: unknown;
     statusCode?: number;
+    authorize?: () => Promise<void> | void;
     run: (tx: Prisma.TransactionClient) => Promise<T>;
   }): Promise<T> {
+    if (!params.organizationId?.trim()) {
+      throw new AppError(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        "Thiếu phạm vi tổ chức cho thao tác idempotency",
+      );
+    }
+
+    if (params.authorize) {
+      await params.authorize();
+    }
+
     const key = params.idempotencyKey?.trim();
     if (!key || key.length > 128) {
       throw new AppError(
@@ -27,11 +41,12 @@ export class IdempotencyService {
       );
     }
 
+    const scopedScope = `org:${params.organizationId}:${params.scope}`;
     const serialized = canonicalize(params.requestBody ?? {}) ?? "{}";
     const requestHash = createHash("sha256").update(serialized).digest("hex");
 
     const existing = await this.prisma.idempotencyRecord.findUnique({
-      where: { scope_key: { scope: params.scope, key } },
+      where: { scope_key: { scope: scopedScope, key } },
     });
     if (existing) {
       if (existing.requestHash !== requestHash) {
@@ -47,7 +62,7 @@ export class IdempotencyService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const inside = await tx.idempotencyRecord.findUnique({
-          where: { scope_key: { scope: params.scope, key } },
+          where: { scope_key: { scope: scopedScope, key } },
         });
         if (inside) {
           if (inside.requestHash !== requestHash) {
@@ -65,7 +80,7 @@ export class IdempotencyService {
         await tx.idempotencyRecord.create({
           data: {
             id: `idem_${ulid().toLowerCase()}`,
-            scope: params.scope,
+            scope: scopedScope,
             key,
             requestHash,
             statusCode: params.statusCode ?? HttpStatus.OK,
@@ -78,7 +93,7 @@ export class IdempotencyService {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         const raced = await this.prisma.idempotencyRecord.findUnique({
-          where: { scope_key: { scope: params.scope, key } },
+          where: { scope_key: { scope: scopedScope, key } },
         });
         if (raced) {
           if (raced.requestHash !== requestHash) {

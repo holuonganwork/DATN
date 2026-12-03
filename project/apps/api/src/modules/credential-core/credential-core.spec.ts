@@ -8,6 +8,7 @@ import {
   CredentialAnchor,
   CredentialPayload,
   generateCredentialCode,
+  verifyMerkleLeafProof,
   verifyMerkleProof,
   verifyPdfSha256,
 } from "@certchain/credential-core";
@@ -111,6 +112,7 @@ describe("credential-core", () => {
         expect(payloadDigest).toBe(credential.payloadDigest);
         expect(tree.leaves[key]).toBe(credential.leaf);
         expect(tree.proofs[key]).toEqual(credential.path);
+        expect(verifyMerkleLeafProof(credential.leaf, credential.path, vector.root)).toBe(true);
         expect(
           verifyMerkleProof(
             vector.anchor,
@@ -121,6 +123,11 @@ describe("credential-core", () => {
           ),
         ).toBe(true);
       }
+
+      expect(verifyMerkleLeafProof(first.leaf, second.path, vector.root)).toBe(false);
+      expect(verifyMerkleLeafProof(first.leaf, [], first.leaf)).toBe(true);
+      expect(verifyMerkleLeafProof("0x1234", first.path, vector.root)).toBe(false);
+      expect(verifyMerkleLeafProof(first.leaf, ["0xnothex"], vector.root)).toBe(false);
 
       expect(verifyMerkleProof(vector.anchor, first.payloadDigest, second.path, vector.root)).toBe(
         false,

@@ -1,6 +1,10 @@
+import { keccak_256 } from "@noble/hashes/sha3";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { keccak256Utf8 } from "./digest";
 import { CredentialAnchor, normalizeAddress, normalizeText } from "./payload";
+
+const HEX32_PATTERN = /^0x[0-9a-f]{64}$/;
 
 export const LEAF_ENCODING = ["uint256", "address", "string", "string", "bytes32"] as const;
 
@@ -58,6 +62,41 @@ export const buildMerkleTree = (items: MerkleLeafInput[]): BuiltMerkleTree => {
     leaves,
     proofs,
   };
+};
+
+export const verifyMerkleLeafProof = (
+  leaf: string,
+  proofPath: string[],
+  expectedRoot: string,
+): boolean => {
+  const normalizedLeaf = normalizeAddress(leaf);
+  const normalizedRoot = normalizeAddress(expectedRoot);
+  if (!HEX32_PATTERN.test(normalizedLeaf) || !HEX32_PATTERN.test(normalizedRoot)) {
+    return false;
+  }
+
+  let current = hexToBytes(normalizedLeaf.slice(2));
+  for (const node of proofPath) {
+    const normalizedNode = normalizeAddress(node);
+    if (!HEX32_PATTERN.test(normalizedNode)) {
+      return false;
+    }
+    const sibling = hexToBytes(normalizedNode.slice(2));
+    const currentHex = bytesToHex(current);
+    const siblingHex = normalizedNode.slice(2);
+
+    const combined = new Uint8Array(64);
+    if (currentHex <= siblingHex) {
+      combined.set(current, 0);
+      combined.set(sibling, 32);
+    } else {
+      combined.set(sibling, 0);
+      combined.set(current, 32);
+    }
+    current = keccak_256(combined);
+  }
+
+  return `0x${bytesToHex(current)}` === normalizedRoot;
 };
 
 export const verifyMerkleProof = (

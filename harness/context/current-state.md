@@ -2,7 +2,7 @@
 
 ## Tổ chức tài liệu
 
-- Các task triển khai sản phẩm tiếp theo (`T-005` → `T-011`) nằm trong `harness/tasks/ready/` (kèm mô tả nháp trong `harness/tasks/inbox/`); các task đã hoàn tất (`T-001` → `T-004`, `T-012` → `T-036`) nằm trong `harness/tasks/done/`.
+- Các task triển khai sản phẩm tiếp theo (`T-005` → `T-011`) nằm trong `harness/tasks/ready/` (kèm mô tả nháp trong `harness/tasks/inbox/`); các task đã hoàn tất (`T-001` → `T-004`, `T-012` → `T-037`) nằm trong `harness/tasks/done/`.
 - `T-012` quản lý việc vận hành harness và đã hoàn tất trong `harness/tasks/done/`.
 - `T-013` bổ sung quality profile, clean-code scan, validation/evidence gate và prompt quality loop; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
 - `T-014` cập nhật workflow bắt buộc `GRILL → PLAN → GOAL → EXECUTE → VALIDATE → FINALIZE` trong `AGENTS.md`; đã hoàn tất trong `harness/tasks/done/` với evidence tại `harness/evidence/`.
@@ -32,14 +32,15 @@
 - `T-036` rà soát toàn bộ đồ án và ghi nhận các hạng mục cần khắc phục của bản off-chain (`freeze` lô 1.000 dòng, khóa snapshot khi `approve`, race condition trạng thái lô, idempotency scope, `NODE_ENV=production` env check, hiển thị phạm vi xác thực off-chain, phân trang/lọc trên Web, PDF/QR thật) tại `harness/evidence/task-reports/T-036-20261128074714-1722cfec.md`.
 - `T-003` tách `@certchain/credential-core` thành package dùng chung tại `project/packages/credential-core` (Unicode NFC + JCS RFC 8785 + Keccak-256 + `StandardMerkleTree`, SHA-256 cho PDF, JSON Schema `credential-package.schema.json` và fixture `merkle-v1.json`, đã kiểm thử tới 10.000 leaf).
 - `T-004` hoàn thành Mốc 1 (Smart contract & mạng EVM) tại `project/contracts/`: triển khai `CertChainRegistry.sol` + `ICertChainRegistry.sol` (`Ownable2Step`, 1 địa chỉ registry, 1 ví `AUTHORIZED` cho mỗi issuer `ACTIVE`, `publishBatch` bất biến, `revokeCredential` theo leaf/proof, view helpers khớp 100% với `merkle-v1.json`); đạt toàn bộ 16 test Foundry (7 unit/access/error, 2 `MerkleParityTest`, 3 fuzz 256 runs, 4 stateful invariant 64×32 runs), xuất `abi/CertChainRegistry.abi.json` và deploy/verify live thành công trên Anvil `31337` (`0x5fbdb2315678afecb367f032d93f642f64180aa3`), kèm manifest sẵn sàng cho Base Sepolia `84532`.
+- `T-037` ghi lại 5 quyết định GRILL Giai đoạn 2 vào `project/docs/Phase2.md` và xử lý dứt điểm 7 lỗi lõi Backend từ rà soát `T-036`: bổ sung `verifyMerkleLeafProof` vào `@certchain/credential-core`, tối ưu `validate()` (bulk `UNNEST` SQL lưu sẵn `proofJson`) và `freeze()` (xác minh snapshot đã duyệt + bulk `createMany`, chạy mượt lô 1.000 chứng chỉ), khóa bất biến snapshot `approve → freeze`, chống race condition chuyển trạng thái bằng `updateMany` có điều kiện và `SELECT ... FOR UPDATE`, phân vùng `IdempotencyService` theo `organizationId` + kiểm tra quyền trước replay, chặn dev default ở `NODE_ENV=production`, bảo vệ `TEST_DATABASE_URL` (`_test` trên local) và ẩn `revocationReason` khỏi cổng công khai.
 - Yêu cầu sản phẩm nằm trong `project/docs/requirements.md`.
 - Kiến thức nền và quyết định dùng chung nằm trong `harness/context/`.
 
 ## Tiến độ triển khai
 
-- Backend off-chain (`T-023`) và lõi mật mã dùng chung (`T-003`) đã hoàn thành và vượt qua toàn bộ quality gate.
+- Backend off-chain (`T-023`), lõi mật mã dùng chung (`T-003`) và bản vá độ bền/bảo mật Backend (`T-037`) đã hoàn thành và vượt qua toàn bộ quality gate (34/34 unit tests, 14/14 E2E tests gồm kịch bản lô 1.000 chứng chỉ).
 - Smart contract (`T-004`, Mốc 1) đã hoàn thành, khớp test vector với `@certchain/credential-core` và chạy kiểm thử live trên Anvil `31337`. Các task tích hợp vào Backend/Frontend/Verifier/Worker (`T-005` → `T-011`) vẫn ở trạng thái sẵn sàng triển khai tiếp theo.
-- Harness runtime đã có runner, event schema, task validator và test tự động; `T-001` → `T-004`, `T-012` → `T-036` đã được triển khai kiểm soát.
+- Harness runtime đã có runner, event schema, task validator và test tự động; `T-001` → `T-004`, `T-012` → `T-037` đã được triển khai kiểm soát.
 - Backend `project/apps/api` đã cài đặt Prettier/ESLint/TypeScript strict và Prisma migrations; `project/apps/web` đã sạch dữ liệu mẫu (`T-021`) và đã kết nối trực tiếp vào `project/apps/api` (`T-032`).
-- `project/apps/web` hiện giao tiếp HTTP thực với `project/apps/api` ở chế độ off-chain (`ISSUANCE_MODE=offchain`), sử dụng dữ liệu seed `--demo` trên PostgreSQL; quản lý ví EVM và neo giao dịch on-chain sẽ nối tiếp ở `T-005`/`T-006` (kèm xử lý các nợ kỹ thuật từ `T-036`).
+- `project/apps/web` hiện giao tiếp HTTP thực với `project/apps/api` ở chế độ off-chain (`ISSUANCE_MODE=offchain`), sử dụng dữ liệu seed `--demo` trên PostgreSQL; quản lý ví EVM, neo giao dịch on-chain và các bản vá giao diện Web từ `T-036` sẽ triển khai tiếp ở `T-005`/`T-006`.
 - Cập nhật file này khi thay đổi trạng thái task hoặc khi có bằng chứng mới.
