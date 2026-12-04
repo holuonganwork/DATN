@@ -1,27 +1,74 @@
 import {
+  DEFAULT_PAGE_SIZE,
   createInitialState,
+  emptyPagination,
   type AppState,
   type AuditEvent,
   type Batch,
+  type BatchEntry,
+  type BatchStatus,
   type BatchSummary,
+  type BlockchainTransaction,
   type Course,
   type Credential,
   type CredentialPackage,
+  type HealthStatus,
+  type IssuerWallet,
   type Learner,
   type Organization,
   type OrganizationStatus,
+  type PaginatedList,
+  type PaginationMeta,
   type PublicVerification,
+  type PublishIntentResponse,
+  type RevokeIntentResponse,
   type SessionUser,
   type UserRole,
   type VerificationReportResponse,
+  type WalletAuthorizeResponse,
+  type WalletRevokeResponse,
 } from "../domain";
-import { apiRequest } from "./apiClient";
-
-// shortcut: 1 trang tối đa 100 bản ghi, đủ cho quy mô demo
-const LIST = "page=1&pageSize=100";
+import { apiRequest, apiRequestDetailed } from "./apiClient";
 
 const canReadAudit = (role: UserRole): boolean =>
   role === "SYSTEM_ADMIN" || role === "AUDITOR";
+
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    const str = String(value).trim();
+    if (!str) continue;
+    sp.set(key, str);
+  }
+  const encoded = sp.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+async function fetchPaginated<T>(
+  path: string,
+  params: Record<string, string | number | undefined>,
+  fallbackPageSize = DEFAULT_PAGE_SIZE,
+): Promise<PaginatedList<T>> {
+  const page = typeof params.page === "number" && params.page > 0 ? params.page : 1;
+  const pageSize =
+    typeof params.pageSize === "number" && params.pageSize > 0 ? params.pageSize : fallbackPageSize;
+  const { data, meta } = await apiRequestDetailed<T[]>(
+    `${path}${buildQuery({ ...params, page, pageSize })}`,
+  );
+  const items = Array.isArray(data) ? data : [];
+  const pagination: PaginationMeta = {
+    page: typeof meta.page === "number" ? meta.page : page,
+    pageSize: typeof meta.pageSize === "number" ? meta.pageSize : pageSize,
+    total: typeof meta.total === "number" ? meta.total : items.length,
+  };
+  return { items, pagination };
+}
+
+export const getHealth = () =>
+  apiRequest<HealthStatus>("/health", {
+    skipUnauthorizedHandler: true,
+  });
 
 export const login = (payload: { email: string; password: string }) =>
   apiRequest<{ accessToken: string; user: SessionUser }>("/auth/login", {
@@ -41,9 +88,16 @@ export const logout = () =>
     skipUnauthorizedHandler: true,
   });
 
-export const listIssuers = () => apiRequest<Organization[]>(`/issuers?${LIST}`);
+export const listIssuersPage = (params: { page?: number; pageSize?: number } = {}) =>
+  fetchPaginated<Organization>("/issuers", { pageSize: 50, ...params }, 50);
 
-export const listPublicIssuers = () => apiRequest<Organization[]>(`/public/issuers?${LIST}`);
+export const listIssuers = async () => (await listIssuersPage({ page: 1, pageSize: 100 })).items;
+
+export const listPublicIssuersPage = (params: { page?: number; pageSize?: number } = {}) =>
+  fetchPaginated<Organization>("/public/issuers", { pageSize: 50, ...params }, 50);
+
+export const listPublicIssuers = async () =>
+  (await listPublicIssuersPage({ page: 1, pageSize: 50 })).items;
 
 export const createIssuer = (dto: {
   code: string;
@@ -69,7 +123,27 @@ export const updateIssuerStatus = (id: string, status: OrganizationStatus) =>
     body: { status },
   });
 
-export const listCourses = () => apiRequest<Course[]>(`/courses?${LIST}`);
+export const listIssuerWallets = (orgId: string) =>
+  apiRequest<IssuerWallet[]>(`/issuers/${orgId}/wallets`);
+
+export const authorizeIssuerWallet = (
+  orgId: string,
+  payload: { address: string; chainId?: number },
+) =>
+  apiRequest<WalletAuthorizeResponse>(`/issuers/${orgId}/wallets`, {
+    method: "POST",
+    body: payload,
+  });
+
+export const revokeIssuerWallet = (orgId: string, walletId: string) =>
+  apiRequest<WalletRevokeResponse>(`/issuers/${orgId}/wallets/${walletId}/revoke`, {
+    method: "POST",
+  });
+
+export const listCoursesPage = (params: { page?: number; pageSize?: number } = {}) =>
+  fetchPaginated<Course>("/courses", { pageSize: 50, ...params }, 50);
+
+export const listCourses = async () => (await listCoursesPage({ page: 1, pageSize: 50 })).items;
 
 export const createCourse = (dto: {
   code: string;
@@ -84,7 +158,11 @@ export const createCourse = (dto: {
     body: dto,
   });
 
-export const listLearners = () => apiRequest<Learner[]>(`/learners?${LIST}`);
+export const listLearnersPage = (
+  params: { page?: number; pageSize?: number; search?: string } = {},
+) => fetchPaginated<Learner>("/learners", params);
+
+export const listLearners = async () => (await listLearnersPage()).items;
 
 export const createLearner = (dto: {
   subjectRef: string;
@@ -104,7 +182,34 @@ export const createLearner = (dto: {
   });
 };
 
-export const listBatches = () => apiRequest<BatchSummary[]>(`/batches?${LIST}`);
+export const importLearners = (
+  input: { csv: string } | { rows: Record<string, unknown>[] },
+  asRawCsv = false,
+) => {
+  if (asRawCsv && "csv" in input) {
+    return apiRequest<{ importedCount: number; sourceFormat: string; learnerIds: string[] }>(
+      "/learners/import",
+      {
+        method: "POST",
+        contentType: "text/csv",
+        body: input.csv,
+      },
+    );
+  }
+  return apiRequest<{ importedCount: number; sourceFormat: string; learnerIds: string[] }>(
+    "/learners/import",
+    {
+      method: "POST",
+      body: input,
+    },
+  );
+};
+
+export const listBatchesPage = (
+  params: { page?: number; pageSize?: number; status?: BatchStatus | ""; courseId?: string } = {},
+) => fetchPaginated<BatchSummary>("/batches", params);
+
+export const listBatches = async () => (await listBatchesPage()).items;
 
 export const getBatch = (id: string) => apiRequest<Batch>(`/batches/${id}`);
 
@@ -137,6 +242,34 @@ export const addBatchEntry = (
     },
   });
 
+export const importBatchEntries = (
+  batchId: string,
+  input: { csv: string } | { rows: Record<string, unknown>[] },
+  asRawCsv = false,
+) => {
+  if (asRawCsv && "csv" in input) {
+    return apiRequest<{
+      batch: BatchSummary;
+      importedCount: number;
+      createdLearnersCount: number;
+      sourceFormat: string;
+    }>(`/batches/${batchId}/entries/import`, {
+      method: "POST",
+      contentType: "text/csv",
+      body: input.csv,
+    });
+  }
+  return apiRequest<{
+    batch: BatchSummary;
+    importedCount: number;
+    createdLearnersCount: number;
+    sourceFormat: string;
+  }>(`/batches/${batchId}/entries/import`, {
+    method: "POST",
+    body: input,
+  });
+};
+
 export const removeBatchEntry = (batchId: string, entryId: string) =>
   apiRequest<Batch>(`/batches/${batchId}/entries/${entryId}`, {
     method: "DELETE",
@@ -157,7 +290,23 @@ export const publishBatch = (batchId: string) =>
     idempotencyKey: crypto.randomUUID(),
   });
 
-export const listCredentials = () => apiRequest<Credential[]>(`/credentials?${LIST}`);
+export const createPublishIntent = (batchId: string, idempotencyKey = crypto.randomUUID()) =>
+  apiRequest<PublishIntentResponse>(`/batches/${batchId}/publish-intent`, {
+    method: "POST",
+    idempotencyKey,
+  });
+
+export const listCredentialsPage = (
+  params: {
+    page?: number;
+    pageSize?: number;
+    status?: string;
+    batchId?: string;
+    learnerId?: string;
+  } = {},
+) => fetchPaginated<Credential>("/credentials", params);
+
+export const listCredentials = async () => (await listCredentialsPage()).items;
 
 export const getCredentialPackage = (id: string) =>
   apiRequest<CredentialPackage>(`/credentials/${id}/package`);
@@ -168,6 +317,40 @@ export const revokeCredential = (id: string, reason: string) =>
     body: { reason },
     idempotencyKey: crypto.randomUUID(),
   });
+
+export const createRevokeIntent = (
+  id: string,
+  reason: string,
+  idempotencyKey = crypto.randomUUID(),
+) =>
+  apiRequest<RevokeIntentResponse>(`/credentials/${id}/revoke-intent`, {
+    method: "POST",
+    body: { reason },
+    idempotencyKey,
+  });
+
+export const submitChainTransaction = async (payload: {
+  transactionId?: string;
+  batchId?: string;
+  credentialId?: string;
+  txHash?: string;
+  chainId: number;
+  registryAddress: string;
+  rejected?: boolean;
+  failureReason?: string;
+}): Promise<{ transaction: BlockchainTransaction; pending: boolean }> => {
+  const { data, status } = await apiRequestDetailed<BlockchainTransaction>("/chain-submissions", {
+    method: "POST",
+    body: payload,
+  });
+  return {
+    transaction: data,
+    pending: status === 202 || data.status === "SUBMITTED",
+  };
+};
+
+export const getChainTransaction = (transactionId: string) =>
+  apiRequest<BlockchainTransaction>(`/chain-submissions/${transactionId}`);
 
 export const reissueCredential = (
   id: string,
@@ -191,7 +374,11 @@ export const reissueCredential = (
   });
 };
 
-export const listAudit = () => apiRequest<AuditEvent[]>(`/audit?${LIST}`);
+export const listAuditPage = (
+  params: { page?: number; pageSize?: number; aggregateType?: string; action?: string } = {},
+) => fetchPaginated<AuditEvent>("/audit", params);
+
+export const listAudit = async () => (await listAuditPage()).items;
 
 export const verifyByCode = (code: string) =>
   apiRequest<PublicVerification>(`/public/credentials/${encodeURIComponent(code)}`);
@@ -202,34 +389,105 @@ export const verifyPackage = (pkg: CredentialPackage | Record<string, unknown>) 
     body: { package: pkg },
   });
 
-export async function loadWorkspace(user: SessionUser | null): Promise<AppState> {
+export interface WorkspaceQueryParams {
+  selectedOrgId?: string;
+  batchesPage?: number;
+  credentialsPage?: number;
+  credentialsStatus?: string;
+  learnersPage?: number;
+  learnersSearch?: string;
+  coursesPage?: number;
+  auditPage?: number;
+  auditAggregateType?: string;
+}
+
+export async function loadWorkspace(
+  user: SessionUser | null,
+  params: WorkspaceQueryParams = {},
+): Promise<AppState> {
+  const healthPromise = getHealth().catch(() => ({
+    status: "ok",
+    database: "up",
+    mode: "OFF_CHAIN" as const,
+  }));
+
   if (!user) {
-    const organizations = await listPublicIssuers();
+    const [health, organizations] = await Promise.all([healthPromise, listPublicIssuers()]);
     return {
       ...createInitialState(),
+      issuanceMode: health.mode,
       organizations,
     };
   }
 
-  const [organizations, courses, learners, batchSummaries, credentials, events] =
+  const [health, orgsRes, coursesRes, learnersRes, batchesRes, credentialsRes, auditRes] =
     await Promise.all([
-      listIssuers(),
-      listCourses(),
-      listLearners(),
-      listBatches(),
-      listCredentials(),
-      canReadAudit(user.role) ? listAudit() : Promise.resolve([]),
+      healthPromise,
+      listIssuersPage({ page: 1, pageSize: 100 }),
+      listCoursesPage({ page: params.coursesPage ?? 1, pageSize: 50 }),
+      listLearnersPage({
+        page: params.learnersPage ?? 1,
+        pageSize: DEFAULT_PAGE_SIZE,
+        search: params.learnersSearch,
+      }),
+      listBatchesPage({
+        page: params.batchesPage ?? 1,
+        pageSize: DEFAULT_PAGE_SIZE,
+      }),
+      listCredentialsPage({
+        page: params.credentialsPage ?? 1,
+        pageSize: DEFAULT_PAGE_SIZE,
+        status:
+          params.credentialsStatus && params.credentialsStatus !== "ALL"
+            ? params.credentialsStatus
+            : undefined,
+      }),
+      canReadAudit(user.role)
+        ? listAuditPage({
+            page: params.auditPage ?? 1,
+            pageSize: DEFAULT_PAGE_SIZE,
+            aggregateType:
+              params.auditAggregateType && params.auditAggregateType !== "ALL"
+                ? params.auditAggregateType
+                : undefined,
+          })
+        : Promise.resolve({ items: [] as AuditEvent[], pagination: emptyPagination() }),
     ]);
 
-  // shortcut: N+1 fetch chi tiết để có mảng entries cho từng batch, phù hợp quy mô demo
-  const batches = await Promise.all(batchSummaries.map((item) => getBatch(item.id)));
+  const organizations = orgsRes.items;
+  const walletTargetOrgIds =
+    user.role === "SYSTEM_ADMIN"
+      ? organizations.map((org) => org.id)
+      : [params.selectedOrgId || user.organizationId || organizations[0]?.id].filter(
+          (id): id is string => Boolean(id),
+        );
+
+  const walletEntries = await Promise.all(
+    walletTargetOrgIds.map(async (orgId) => {
+      try {
+        const wallets = await listIssuerWallets(orgId);
+        return [orgId, wallets] as const;
+      } catch {
+        return [orgId, [] as IssuerWallet[]] as const;
+      }
+    }),
+  );
 
   return {
+    issuanceMode: health.mode,
     organizations,
-    courses,
-    learners,
-    batches,
-    credentials,
-    events,
+    courses: coursesRes.items,
+    learners: learnersRes.items,
+    batches: batchesRes.items,
+    credentials: credentialsRes.items,
+    events: auditRes.items,
+    walletsByOrgId: Object.fromEntries(walletEntries),
+    pagination: {
+      batches: batchesRes.pagination,
+      credentials: credentialsRes.pagination,
+      learners: learnersRes.pagination,
+      courses: coursesRes.pagination,
+      events: auditRes.pagination,
+    },
   };
 }

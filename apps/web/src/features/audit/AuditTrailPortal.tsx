@@ -1,14 +1,19 @@
-import { useMemo, useState } from "react";
 import { roleLabels, type AppState } from "../../domain";
+import { PaginationBar } from "../../components/ui/PaginationBar";
 
-export function AuditTrailPortal({ state }: { state: AppState }) {
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+interface AuditTrailPortalProps {
+  state: AppState;
+  categoryFilter: string;
+  onCategoryFilterChange: (category: string) => void;
+  onPageChange: (page: number) => void;
+}
 
-  const filteredEvents = useMemo(() => {
-    if (categoryFilter === "ALL") return state.events;
-    return state.events.filter((e) => e.aggregateType === categoryFilter);
-  }, [state.events, categoryFilter]);
-
+export function AuditTrailPortal({
+  state,
+  categoryFilter,
+  onCategoryFilterChange,
+  onPageChange,
+}: AuditTrailPortalProps) {
   return (
     <div className="page-stack">
       <div className="page-title-bar">
@@ -20,9 +25,10 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
         <div className="filter-bar">
           <select
             value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
+            onChange={(event) => onCategoryFilterChange(event.target.value)}
+            aria-label="Lọc phân mục kiểm toán"
           >
-            <option value="ALL">Tất cả phân mục ({state.events.length})</option>
+            <option value="ALL">Tất cả phân mục ({state.pagination.events.total})</option>
             <option value="BATCH">Lô phát hành (BATCH)</option>
             <option value="CREDENTIAL">Chứng chỉ (CREDENTIAL)</option>
             <option value="ORGANIZATION">Tổ chức đào tạo (ORGANIZATION)</option>
@@ -46,16 +52,19 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
               </tr>
             </thead>
             <tbody>
-              {filteredEvents.length === 0 ? (
+              {state.events.length === 0 ? (
                 <tr>
                   <td colSpan={5}>
                     <div className="empty-state-cell">
-                      <strong>Chưa có sự kiện kiểm toán nào được ghi nhận hoặc vai trò hiện tại không có quyền xem.</strong>
+                      <strong>
+                        Chưa có sự kiện kiểm toán nào được ghi nhận hoặc vai trò hiện tại không có
+                        quyền xem.
+                      </strong>
                     </div>
                   </td>
                 </tr>
               ) : (
-                filteredEvents.map((ev) => (
+                state.events.map((ev) => (
                   <tr key={ev.id}>
                     <td>
                       <code>{ev.time}</code>
@@ -84,6 +93,12 @@ export function AuditTrailPortal({ state }: { state: AppState }) {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          pagination={state.pagination.events}
+          itemLabel="sự kiện"
+          onPageChange={onPageChange}
+        />
       </div>
     </div>
   );

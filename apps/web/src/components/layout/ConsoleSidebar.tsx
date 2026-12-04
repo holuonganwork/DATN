@@ -1,11 +1,14 @@
 import {
   canAccessConsolePage,
   getDefaultConsolePage,
+  issuanceModeLabels,
   roleLabels,
   type ConsolePage,
+  type IssuanceMode,
   type Organization,
   type SessionUser,
   type TrustedChain,
+  type WalletConnectionState,
 } from "../../domain";
 import { shortHash } from "../../services";
 import { BrandLogo } from "../ui/BrandLogo";
@@ -13,6 +16,8 @@ import { BrandLogo } from "../ui/BrandLogo";
 interface ConsoleSidebarProps {
   consolePage: ConsolePage;
   session: SessionUser;
+  issuanceMode: IssuanceMode;
+  wallet: WalletConnectionState;
   isLoggingOut: boolean;
   organizations: Organization[];
   selectedOrg: Organization | null;
@@ -30,6 +35,8 @@ interface ConsoleSidebarProps {
 export function ConsoleSidebar({
   consolePage,
   session,
+  issuanceMode,
+  wallet,
   isLoggingOut,
   organizations,
   selectedOrg,
@@ -123,8 +130,14 @@ export function ConsoleSidebar({
         </div>
 
         <div className="session-wallet-strip">
-          <span>Ví EVM: giai đoạn on-chain</span>
-          <code>T-004 / T-005 (Off-chain)</code>
+          <span>{issuanceModeLabels[issuanceMode]}</span>
+          <code>
+            {wallet.connected && wallet.address
+              ? `${shortHash(wallet.address, 6, 4)} (Chain ${wallet.chainId ?? "?"})`
+              : wallet.available
+                ? "Ví: Chưa kết nối"
+                : "Chưa cài ví EIP-1193"}
+          </code>
         </div>
       </div>
 
@@ -168,7 +181,7 @@ export function ConsoleSidebar({
         <div className="sidebar-network-box">
           <span className="live-indicator">
             <span className="live-dot" />
-            Off-chain API · Chain {primaryChain.chainId}
+            {issuanceModeLabels[issuanceMode]} · Chain {primaryChain.chainId}
           </span>
           <code>Anchor ref: {shortHash(primaryChain.registryAddress, 8, 6)}</code>
         </div>

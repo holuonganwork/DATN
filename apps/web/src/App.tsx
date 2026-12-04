@@ -38,8 +38,12 @@ import {
   roleLabels,
   sanitizeConsoleRedirect,
   TRUSTED_CHAINS,
+  validateCredentialPackage,
   verifyCodeRoute,
   type AppState,
+  type BatchEntry,
+  type BatchSummary,
+  type BlockchainTransaction,
   type ConsolePage,
   type Credential,
   type CredentialPackage,
@@ -49,6 +53,7 @@ import {
   type SessionUser,
   type VerificationReport,
   type VerifierMode,
+  type WalletConnectionState,
 } from "./domain";
 import { SystemAdminPortal } from "./features/admin/SystemAdminPortal";
 import { AuditTrailPortal } from "./features/audit/AuditTrailPortal";
@@ -63,20 +68,35 @@ import {
   ApiError,
   buildVerifyUrl,
   computeFileSha256Hex,
+  connectWallet,
   copyTextToClipboard,
+  createPublishIntent,
+  createRevokeIntent,
   downloadCredentialPackageJson,
+  getBatch,
+  getChainTransaction,
   getCredentialPackage,
   getMe,
+  getWalletSnapshot,
+  isWalletUserRejectedError,
   loadWorkspace,
   login,
   logout,
   reissueCredential,
   revokeCredential,
+  sendWalletTransaction,
   setUnauthorizedHandler,
   shortHash,
+  submitChainTransaction,
+  subscribeWalletEvents,
+  switchWalletChain,
   verifyByCode,
   verifyPackage,
+  type WorkspaceQueryParams,
 } from "./services";
+
+const CHAIN_POLL_INTERVAL_MS = 500;
+const CHAIN_POLL_MAX_ATTEMPTS = 12;
 
 export function App() {
   const location = useLocation();
@@ -99,10 +119,35 @@ export function App() {
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [selectedBatchId, setSelectedBatchId] = useState<string>("");
+  const [selectedBatchEntries, setSelectedBatchEntries] = useState<BatchEntry[]>([]);
+  const [isLoadingBatchEntries, setIsLoadingBatchEntries] = useState<boolean>(false);
+
+  const [batchesPage, setBatchesPage] = useState<number>(1);
+  const [credentialsPage, setCredentialsPage] = useState<number>(1);
+  const [credStatusFilter, setCredStatusFilter] = useState<string>("ALL");
+  const [learnersPage, setLearnersPage] = useState<number>(1);
+  const [learnerSearch, setLearnerSearch] = useState<string>("");
+  const [auditPage, setAuditPage] = useState<number>(1);
+  const [auditCategoryFilter, setAuditCategoryFilter] = useState<string>("ALL");
+
+  const [wallet, setWallet] = useState<WalletConnectionState>({
+    available: false,
+    connected: false,
+    address: null,
+    chainId: null,
+    isConnecting: false,
+    error: null,
+  });
+
+  const [publishTxState, setPublishTxState] = useState<BlockchainTransaction | null>(null);
+  const [publishTxError, setPublishTxError] = useState<string | null>(null);
+  const [isPublishingOnChain, setIsPublishingOnChain] = useState<boolean>(false);
+
   const [notice, setNotice] = useState<NoticeBanner | null>(null);
   const [noticeHovered, setNoticeHovered] = useState<boolean>(false);
   const noticeTimerMetaRef = useRef<{ id: number; remainingMs: number }>({
@@ -110,6 +155,8 @@ export function App() {
     remainingMs: 4000,
   });
   const inspectorTimerRef = useRef<number | null>(null);
+  const verifySeqRef = useRef<number>(0);
+  const batchDetailSeqRef = useRef<number>(0);
   const lastRouteCodeRef = useRef<string | null>(null);
   const pathnameRef = useRef<string>(location.pathname);
   pathnameRef.current = location.pathname;
@@ -120,6 +167,9 @@ export function App() {
   const [activePackage, setActivePackage] = useState<CredentialPackage | null>(null);
   const [inspectorJsonText, setInspectorJsonText] = useState<string>("");
   const [jsonParseError, setJsonParseError] = useState<string | null>(null);
+  const [inspectorDirty, setInspectorDirty] = useState<boolean>(false);
+  const [isVerifying, setIsVerifying] = useState<boolean>(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [uploadedFileHash, setUploadedFileHash] = useState<string | undefined>(undefined);
   const [verificationReport, setVerificationReport] = useState<VerificationReport | null>(null);
@@ -127,6 +177,9 @@ export function App() {
   const [detailCredentialId, setDetailCredentialId] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Credential | null>(null);
   const [revokeReasonText, setRevokeReasonText] = useState<string>("");
+  const [isRevoking, setIsRevoking] = useState<boolean>(false);
+  const [revokeTxState, setRevokeTxState] = useState<BlockchainTransaction | null>(null);
+  const [revokeTxError, setRevokeTxError] = useState<string | null>(null);
   const [reissueTarget, setReissueTarget] = useState<Credential | null>(null);
   const [reissueName, setReissueName] = useState<string>("");
   const [reissueResultText, setReissueResultText] = useState<string>("");
@@ -165,9 +218,21 @@ export function App() {
     openAuthGate();
   }
 
-  async function refreshWorkspace(targetUser: SessionUser | null = session): Promise<void> {
+  async function refreshWorkspace(
+    targetUser: SessionUser | null = session,
+    overrides: WorkspaceQueryParams = {},
+  ): Promise<void> {
     try {
-      const nextState = await loadWorkspace(targetUser);
+      const nextState = await loadWorkspace(targetUser, {
+        selectedOrgId: overrides.selectedOrgId ?? (selectedOrgId || undefined),
+        batchesPage: overrides.batchesPage ?? batchesPage,
+        credentialsPage: overrides.credentialsPage ?? credentialsPage,
+        credentialsStatus: overrides.credentialsStatus ?? credStatusFilter,
+        learnersPage: overrides.learnersPage ?? learnersPage,
+        learnersSearch: overrides.learnersSearch ?? learnerSearch,
+        auditPage: overrides.auditPage ?? auditPage,
+        auditAggregateType: overrides.auditAggregateType ?? auditCategoryFilter,
+      });
       setState(nextState);
     } catch (error) {
       const message =
@@ -176,14 +241,110 @@ export function App() {
     }
   }
 
+  async function loadSelectedBatchDetails(batchId: string): Promise<void> {
+    if (!batchId || !session) {
+      setSelectedBatchEntries([]);
+      setIsLoadingBatchEntries(false);
+      return;
+    }
+    const seq = ++batchDetailSeqRef.current;
+    setIsLoadingBatchEntries(true);
+    try {
+      const batchDetail = await getBatch(batchId);
+      if (seq !== batchDetailSeqRef.current) return;
+      setSelectedBatchEntries(Array.isArray(batchDetail.entries) ? batchDetail.entries : []);
+    } catch (error) {
+      if (seq !== batchDetailSeqRef.current) return;
+      setSelectedBatchEntries([]);
+      const message =
+        error instanceof Error ? error.message : "Không thể tải chi tiết hồ sơ trong lô.";
+      showNotice("danger", message);
+    } finally {
+      if (seq === batchDetailSeqRef.current) {
+        setIsLoadingBatchEntries(false);
+      }
+    }
+  }
+
+  async function syncWalletSnapshot(): Promise<void> {
+    const snapshot = await getWalletSnapshot();
+    setWallet((prev) => ({
+      ...prev,
+      available: snapshot.available,
+      connected: Boolean(snapshot.address),
+      address: snapshot.address,
+      chainId: snapshot.chainId,
+    }));
+  }
+
+  async function handleConnectWallet(): Promise<string | null> {
+    setWallet((prev) => ({ ...prev, isConnecting: true, error: null }));
+    try {
+      const connected = await connectWallet();
+      setWallet({
+        available: true,
+        connected: true,
+        address: connected.address,
+        chainId: connected.chainId,
+        isConnecting: false,
+        error: null,
+      });
+      showNotice("success", `Đã kết nối ví ${shortHash(connected.address, 6, 4)}.`);
+      return connected.address;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Không thể kết nối ví EVM.";
+      setWallet((prev) => ({ ...prev, isConnecting: false, error: message }));
+      showNotice("danger", message);
+      return null;
+    }
+  }
+
+  async function handleSwitchWalletChain(targetChainId: number): Promise<void> {
+    try {
+      await switchWalletChain(targetChainId);
+      await syncWalletSnapshot();
+      showNotice("success", `Đã chuyển ví sang Chain ID ${targetChainId}.`);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : `Không thể chuyển sang Chain ID ${targetChainId}.`;
+      showNotice("danger", message);
+    }
+  }
+
+  useEffect(() => {
+    void syncWalletSnapshot();
+    const unsubscribe = subscribeWalletEvents({
+      onAccountsChanged: (accounts) => {
+        setWallet((prev) => ({
+          ...prev,
+          available: true,
+          connected: accounts.length > 0,
+          address: accounts[0] ?? null,
+          error: null,
+        }));
+      },
+      onChainChanged: (chainId) => {
+        setWallet((prev) => ({
+          ...prev,
+          available: true,
+          chainId,
+          error: null,
+        }));
+      },
+    });
+    return unsubscribe;
+  }, []);
+
   useEffect(() => {
     let active = true;
 
     setUnauthorizedHandler(() => {
       if (!active) return;
       setSession(null);
+      setLogoutError(null);
       setSelectedOrgId("");
       setSelectedBatchId("");
+      setSelectedBatchEntries([]);
       void refreshWorkspace(null);
       showNotice("warning", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
       const currentPath = pathnameRef.current;
@@ -198,7 +359,7 @@ export function App() {
         if (!active) return;
         setSession(me);
         setSelectedOrgId(me.organizationId ?? "");
-        await refreshWorkspace(me);
+        await refreshWorkspace(me, { selectedOrgId: me.organizationId ?? undefined });
       } catch {
         if (!active) return;
         setSession(null);
@@ -270,21 +431,6 @@ export function App() {
     };
   }, [notice, noticeHovered]);
 
-  const runAction: RunAction = async (action, successMessage) => {
-    try {
-      const result = await action();
-      const message = typeof successMessage === "function" ? successMessage(result) : successMessage;
-      showNotice("success", message);
-      return result;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Thao tác API thất bại.";
-      showNotice("danger", message);
-      return null;
-    } finally {
-      await refreshWorkspace();
-    }
-  };
-
   const primaryChain = TRUSTED_CHAINS[0];
 
   const selectedOrg = useMemo(
@@ -294,6 +440,12 @@ export function App() {
       null,
     [state.organizations, selectedOrgId],
   );
+
+  const authorizedWallet = useMemo(() => {
+    if (!selectedOrg) return null;
+    const wallets = state.walletsByOrgId[selectedOrg.id] ?? [];
+    return wallets.find((w) => w.status === "AUTHORIZED") ?? null;
+  }, [state.walletsByOrgId, selectedOrg]);
 
   const orgCourses = useMemo(
     () =>
@@ -318,10 +470,14 @@ export function App() {
     [orgBatches, selectedBatchId],
   );
 
-  const selectedBatchEntries = useMemo(
-    () => selectedBatch?.entries ?? [],
-    [selectedBatch],
-  );
+  useEffect(() => {
+    if (!session || !selectedBatch?.id) {
+      setSelectedBatchEntries([]);
+      return;
+    }
+    void loadSelectedBatchDetails(selectedBatch.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, selectedBatch?.id]);
 
   const orgCredentials = useMemo(
     () =>
@@ -336,40 +492,76 @@ export function App() {
     [state.credentials, detailCredentialId],
   );
 
+  const runAction: RunAction = async (action, successMessage) => {
+    try {
+      const result = await action();
+      const message = typeof successMessage === "function" ? successMessage(result) : successMessage;
+      showNotice("success", message);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Thao tác API thất bại.";
+      showNotice("danger", message);
+      return null;
+    } finally {
+      await refreshWorkspace();
+      if (selectedBatch?.id) {
+        await loadSelectedBatchDetails(selectedBatch.id);
+      }
+    }
+  };
+
   function getOrganizationName(orgId: string): string {
     return state.organizations.find((o) => o.id === orgId)?.displayName ?? orgId;
   }
 
-  async function verifyPackageNow(pkg: CredentialPackage): Promise<void> {
+  async function verifyPackageNow(pkg: CredentialPackage, expectedSeq: number): Promise<void> {
+    setIsVerifying(true);
+    setVerificationError(null);
+    setVerificationReport(null);
     try {
       const report = await verifyPackage(pkg);
+      if (expectedSeq !== verifySeqRef.current) return;
+      setInspectorDirty(false);
       setVerificationReport({
         result: report.result,
         checks: report.checks,
         verifiedAt: report.verifiedAt,
       });
     } catch (error) {
+      if (expectedSeq !== verifySeqRef.current) return;
       const message =
         error instanceof Error ? error.message : "Không thể xác thực gói chứng chỉ qua Backend.";
+      setVerificationReport(null);
+      setVerificationError(message);
       showNotice("danger", message);
+    } finally {
+      if (expectedSeq === verifySeqRef.current) {
+        setIsVerifying(false);
+      }
     }
   }
 
   async function handleCodeSearch(codeInput: string): Promise<void> {
+    const seq = ++verifySeqRef.current;
     const normalized = codeInput.trim().toUpperCase();
     setLookupCode(normalized);
     setJsonParseError(null);
+    setInspectorDirty(false);
+    setVerificationError(null);
+    setVerificationReport(null);
     setUploadedFileName(null);
     setUploadedFileHash(undefined);
     if (!normalized) {
       setActivePackage(null);
       setInspectorJsonText("");
-      setVerificationReport(null);
+      setIsVerifying(false);
       return;
     }
 
+    setIsVerifying(true);
     try {
       const res = await verifyByCode(normalized);
+      if (seq !== verifySeqRef.current) return;
       setActivePackage(res.package);
       setInspectorJsonText(JSON.stringify(res.package, null, 2));
       setVerificationReport({
@@ -379,6 +571,7 @@ export function App() {
         credential: res.credential,
       });
     } catch (error) {
+      if (seq !== verifySeqRef.current) return;
       if (error instanceof ApiError && error.code === "NOT_FOUND") {
         setActivePackage(null);
         setInspectorJsonText("");
@@ -391,7 +584,14 @@ export function App() {
       }
       const message =
         error instanceof Error ? error.message : "Không thể tra cứu mã chứng chỉ trên Backend.";
+      setActivePackage(null);
+      setVerificationReport(null);
+      setVerificationError(message);
       showNotice("danger", message);
+    } finally {
+      if (seq === verifySeqRef.current) {
+        setIsVerifying(false);
+      }
     }
   }
 
@@ -446,52 +646,69 @@ export function App() {
   }
 
   function handleInspectorTextChange(text: string) {
+    const seq = ++verifySeqRef.current;
     setInspectorJsonText(text);
+    setVerificationReport(null);
+    setVerificationError(null);
+    setIsVerifying(false);
     if (inspectorTimerRef.current !== null) {
       window.clearTimeout(inspectorTimerRef.current);
       inspectorTimerRef.current = null;
     }
     if (!text.trim()) {
       setJsonParseError(null);
+      setInspectorDirty(false);
       setActivePackage(null);
-      setVerificationReport(null);
       return;
     }
+    setInspectorDirty(true);
     try {
-      const parsed = JSON.parse(text) as CredentialPackage;
-      if (!parsed || typeof parsed !== "object" || !parsed.payload || !parsed.anchor || !parsed.proof) {
-        setJsonParseError("Cấu trúc JSON thiếu trường bắt buộc (payload, anchor, proof).");
+      const parsed: unknown = JSON.parse(text);
+      const validated = validateCredentialPackage(parsed);
+      if (!validated.ok) {
+        setJsonParseError(validated.error);
+        setActivePackage(null);
         return;
       }
       setJsonParseError(null);
-      setActivePackage(parsed);
+      setActivePackage(validated.value);
       inspectorTimerRef.current = window.setTimeout(() => {
-        void verifyPackageNow(parsed);
+        void verifyPackageNow(validated.value, seq);
       }, 600);
     } catch {
       setJsonParseError("Cú pháp JSON không hợp lệ.");
+      setActivePackage(null);
     }
   }
 
   async function handleJsonFileUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const seq = ++verifySeqRef.current;
     const content = await file.text();
     setInspectorJsonText(content);
     setVerifierMode("inspector");
+    setVerificationReport(null);
+    setVerificationError(null);
+    setInspectorDirty(true);
     try {
-      const parsed = JSON.parse(content) as CredentialPackage;
-      if (!parsed.payload || !parsed.anchor || !parsed.proof) {
-        setJsonParseError("File JSON không đúng định dạng gói chứng chỉ (payload, anchor, proof).");
+      const parsed: unknown = JSON.parse(content);
+      const validated = validateCredentialPackage(parsed);
+      if (!validated.ok) {
+        setJsonParseError(validated.error);
+        setActivePackage(null);
         return;
       }
       setJsonParseError(null);
-      setActivePackage(parsed);
-      setLookupCode(parsed.payload.credentialId);
-      await verifyPackageNow(parsed);
-      showNotice("success", `Đã nạp và đối chiếu gói chứng chỉ từ file "${file.name}".`);
+      setActivePackage(validated.value);
+      setLookupCode(validated.value.payload.credentialId);
+      await verifyPackageNow(validated.value, seq);
+      if (seq === verifySeqRef.current) {
+        showNotice("success", `Đã nạp và đối chiếu gói chứng chỉ từ file "${file.name}".`);
+      }
     } catch {
       setJsonParseError("Không thể phân tích cú pháp JSON từ file đã chọn.");
+      setActivePackage(null);
     }
   }
 
@@ -519,12 +736,24 @@ export function App() {
   async function handleLoginSubmit(credentials: { email: string; password: string }): Promise<void> {
     setIsLoggingIn(true);
     setAuthError(null);
+    setLogoutError(null);
     try {
       const res = await login(credentials);
-      setSession(res.user);
       setSelectedOrgId(res.user.organizationId ?? "");
       setSelectedBatchId("");
-      await refreshWorkspace(res.user);
+      setSelectedBatchEntries([]);
+      setBatchesPage(1);
+      setCredentialsPage(1);
+      setLearnersPage(1);
+      setAuditPage(1);
+      await refreshWorkspace(res.user, {
+        selectedOrgId: res.user.organizationId ?? undefined,
+        batchesPage: 1,
+        credentialsPage: 1,
+        learnersPage: 1,
+        auditPage: 1,
+      });
+      setSession(res.user);
       navigate(resolvePostLoginRoute(res.user.role, redirectTarget), { replace: true });
       showNotice(
         "success",
@@ -542,41 +771,251 @@ export function App() {
 
   async function handleLogout(): Promise<void> {
     setIsLoggingOut(true);
+    setLogoutError(null);
     try {
       await logout();
-    } catch {
-      // Vẫn xóa trạng thái phiên phía client nếu mạng gián đoạn để tránh kẹt giao diện
-    } finally {
-      setSession(null);
-      setSelectedOrgId("");
-      setSelectedBatchId("");
-      setAuthError(null);
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Không thể kết nối máy chủ để đăng xuất.";
+      const fullError = `Đăng xuất chưa hoàn tất trên máy chủ (${msg}). Phiên làm việc hiện vẫn còn hiệu lực — vui lòng kiểm tra kết nối và thử đăng xuất lại.`;
+      setLogoutError(fullError);
+      showNotice("danger", `Đăng xuất thất bại: ${msg}`);
       setIsLoggingOut(false);
-      await refreshWorkspace(null);
-      showNotice("success", "Đã đăng xuất khỏi hệ thống.");
-      navigate(LOGIN_ROUTE, { replace: true });
+      return;
+    }
+
+    setSession(null);
+    setLogoutError(null);
+    setSelectedOrgId("");
+    setSelectedBatchId("");
+    setSelectedBatchEntries([]);
+    setAuthError(null);
+    setIsLoggingOut(false);
+    await refreshWorkspace(null);
+    showNotice("success", "Đã đăng xuất khỏi hệ thống.");
+    navigate(LOGIN_ROUTE, { replace: true });
+  }
+
+  async function executeWalletTxAndConfirm(
+    intent: {
+      transactionId: string;
+      chainId: number;
+      registryAddress: string;
+      walletAddress: string;
+      calldata: string;
+    },
+    target: { batchId?: string; credentialId?: string },
+    onTxUpdate: (tx: BlockchainTransaction) => void,
+  ): Promise<BlockchainTransaction> {
+    let activeAddr = wallet.address;
+    if (!activeAddr) {
+      activeAddr = await handleConnectWallet();
+    }
+    if (!activeAddr) {
+      const snapshot = await connectWallet();
+      activeAddr = snapshot.address;
+    }
+
+    if (wallet.chainId !== intent.chainId) {
+      try {
+        await switchWalletChain(intent.chainId);
+        await syncWalletSnapshot();
+      } catch {
+        // sendWalletTransaction will validate chainId strictly and report actionable error
+      }
+    }
+
+    let txHash: string;
+    try {
+      txHash = await sendWalletTransaction({
+        from: activeAddr,
+        to: intent.registryAddress,
+        data: intent.calldata,
+        expectedChainId: intent.chainId,
+        expectedFrom: intent.walletAddress,
+      });
+    } catch (error) {
+      if (isWalletUserRejectedError(error)) {
+        const rejectedRes = await submitChainTransaction({
+          transactionId: intent.transactionId,
+          ...target,
+          chainId: intent.chainId,
+          registryAddress: intent.registryAddress,
+          rejected: true,
+          failureReason: "Người dùng từ chối ký giao dịch trên ví EVM",
+        });
+        onTxUpdate(rejectedRes.transaction);
+        return rejectedRes.transaction;
+      }
+      throw error;
+    }
+
+    const submittedRes = await submitChainTransaction({
+      transactionId: intent.transactionId,
+      ...target,
+      txHash,
+      chainId: intent.chainId,
+      registryAddress: intent.registryAddress,
+    });
+    let currentTx = submittedRes.transaction;
+    onTxUpdate(currentTx);
+
+    if (submittedRes.pending) {
+      for (let attempt = 0; attempt < CHAIN_POLL_MAX_ATTEMPTS; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, CHAIN_POLL_INTERVAL_MS));
+        currentTx = await getChainTransaction(currentTx.id);
+        onTxUpdate(currentTx);
+        if (currentTx.status !== "SUBMITTED") {
+          break;
+        }
+      }
+    }
+
+    return currentTx;
+  }
+
+  async function handlePublishBatchOnChain(batch: BatchSummary): Promise<void> {
+    setIsPublishingOnChain(true);
+    setPublishTxError(null);
+    setPublishTxState(null);
+    try {
+      const intent = await createPublishIntent(batch.id);
+      setPublishTxState({
+        id: intent.transactionId,
+        operation: "PUBLISH_BATCH",
+        chainId: intent.chainId,
+        registryAddress: intent.registryAddress,
+        organizationId: intent.issuerId,
+        batchId: intent.batchId,
+        credentialId: null,
+        walletAddress: intent.walletAddress,
+        txHash: null,
+        status: "AWAITING_SIGNATURE",
+        blockNumber: null,
+        failureCode: null,
+        failureMessage: null,
+        confirmedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      const finalTx = await executeWalletTxAndConfirm(
+        intent,
+        { batchId: batch.id },
+        (tx) => setPublishTxState(tx),
+      );
+
+      if (finalTx.status === "CONFIRMED") {
+        showNotice(
+          "success",
+          `Lô ${batch.code} đã xác nhận phát hành on-chain (Block #${finalTx.blockNumber ?? "?"}).`,
+        );
+      } else if (finalTx.status === "FAILED" || finalTx.status === "UNKNOWN") {
+        const msg = finalTx.failureMessage ?? "Giao dịch phát hành lô không được xác nhận.";
+        setPublishTxError(msg);
+        showNotice("danger", msg);
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Không thể ký hoặc gửi giao dịch phát hành lô.";
+      setPublishTxError(msg);
+      showNotice("danger", msg);
+    } finally {
+      setIsPublishingOnChain(false);
+      await refreshWorkspace();
+      await loadSelectedBatchDetails(batch.id);
     }
   }
 
   function openRevokeModal(credential: Credential) {
     setRevokeTarget(credential);
     setRevokeReasonText("");
+    setRevokeTxState(null);
+    setRevokeTxError(null);
+    setIsRevoking(false);
   }
 
   async function handleConfirmRevoke(event: FormEvent) {
     event.preventDefault();
-    if (!revokeTarget || !revokeReasonText.trim()) return;
+    if (!revokeTarget || !revokeReasonText.trim() || isRevoking) return;
     const target = revokeTarget;
-    const updated = await runAction(
-      () => revokeCredential(target.id, revokeReasonText),
-      `Đã thu hồi chứng chỉ ${target.code} (chế độ off-chain).`,
-    );
-    if (!updated) return;
-    if (activePackage?.payload.credentialId === target.batchEntryId) {
-      await handleCodeSearch(target.code);
+
+    if (state.issuanceMode === "OFF_CHAIN") {
+      const updated = await runAction(
+        () => revokeCredential(target.id, revokeReasonText),
+        `Đã thu hồi chứng chỉ ${target.code} (chế độ off-chain).`,
+      );
+      if (!updated) return;
+      if (
+        activePackage &&
+        (activePackage.payload.credentialId === target.id ||
+          activePackage.payload.credentialId === target.batchEntryId)
+      ) {
+        await handleCodeSearch(target.code);
+      }
+      setRevokeTarget(null);
+      setRevokeReasonText("");
+      return;
     }
-    setRevokeTarget(null);
-    setRevokeReasonText("");
+
+    setIsRevoking(true);
+    setRevokeTxError(null);
+    setRevokeTxState(null);
+    try {
+      const intent = await createRevokeIntent(target.id, revokeReasonText);
+      setRevokeTxState({
+        id: intent.transactionId,
+        operation: "REVOKE_CREDENTIAL",
+        chainId: intent.chainId,
+        registryAddress: intent.registryAddress,
+        organizationId: intent.issuerId,
+        batchId: intent.batchId,
+        credentialId: intent.credentialId,
+        walletAddress: intent.walletAddress,
+        txHash: null,
+        status: "AWAITING_SIGNATURE",
+        blockNumber: null,
+        failureCode: null,
+        failureMessage: null,
+        confirmedAt: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      const finalTx = await executeWalletTxAndConfirm(
+        intent,
+        { credentialId: target.id, batchId: target.batchId },
+        (tx) => setRevokeTxState(tx),
+      );
+
+      if (finalTx.status === "CONFIRMED") {
+        showNotice("success", `Đã thu hồi chứng chỉ ${target.code} trên hợp đồng thông minh.`);
+        await refreshWorkspace();
+        if (selectedBatch?.id) {
+          await loadSelectedBatchDetails(selectedBatch.id);
+        }
+        if (
+          activePackage &&
+          (activePackage.payload.credentialId === target.id ||
+            activePackage.payload.credentialId === target.batchEntryId)
+        ) {
+          await handleCodeSearch(target.code);
+        }
+        setRevokeTarget(null);
+        setRevokeReasonText("");
+      } else {
+        const msg = finalTx.failureMessage ?? "Giao dịch thu hồi chưa được xác nhận trên chuỗi.";
+        setRevokeTxError(msg);
+        showNotice("danger", msg);
+      }
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : "Không thể thực hiện thu hồi chứng chỉ on-chain.";
+      setRevokeTxError(msg);
+      showNotice("danger", msg);
+    } finally {
+      setIsRevoking(false);
+    }
   }
 
   function openReissueModal(credential: Credential) {
@@ -654,8 +1093,14 @@ export function App() {
         publicPage={publicPage}
         session={session}
         activeOrgsCount={state.organizations.filter((o) => o.status === "ACTIVE").length}
-        issuedCredsCount={state.credentials.filter((c) => c.status === "ISSUED").length}
-        confirmedBatchesCount={state.batches.filter((b) => b.status === "CONFIRMED").length}
+        issuedCredsCount={
+          state.pagination.credentials.total ||
+          state.credentials.filter((c) => c.status === "ISSUED").length
+        }
+        confirmedBatchesCount={
+          state.pagination.batches.total ||
+          state.batches.filter((b) => b.status === "CONFIRMED").length
+        }
         headerQuickCode={headerQuickCode}
         onHeaderQuickCodeChange={setHeaderQuickCode}
         onHeaderQuickSubmit={handleHeaderQuickSubmit}
@@ -684,19 +1129,22 @@ export function App() {
       <ConsoleSidebar
         consolePage={consolePage}
         session={session}
+        issuanceMode={state.issuanceMode}
+        wallet={wallet}
         isLoggingOut={isLoggingOut}
         organizations={state.organizations}
         selectedOrg={selectedOrg}
-        orgBatchesCount={orgBatches.length}
-        orgCredentialsCount={orgCredentials.length}
-        catalogCount={orgCourses.length + orgLearners.length}
-        eventsCount={state.events.length}
+        orgBatchesCount={state.pagination.batches.total}
+        orgCredentialsCount={state.pagination.credentials.total}
+        catalogCount={state.pagination.courses.total + state.pagination.learners.total}
+        eventsCount={state.pagination.events.total}
         primaryChain={primaryChain}
         onSelectConsolePage={navigateConsole}
         onSelectOrganization={(nextOrgId) => {
           setSelectedOrgId(nextOrgId);
           const firstBatch = state.batches.find((b) => b.organizationId === nextOrgId);
           setSelectedBatchId(firstBatch?.id ?? "");
+          void refreshWorkspace(session, { selectedOrgId: nextOrgId });
         }}
         onLogout={() => void handleLogout()}
         onBackToPublic={() => navigatePublic("home")}
@@ -706,13 +1154,35 @@ export function App() {
         <ConsoleTopbar
           consolePage={consolePage}
           selectedOrg={selectedOrg}
+          issuanceMode={state.issuanceMode}
+          wallet={wallet}
+          expectedChainId={selectedBatch?.chainId ?? primaryChain.chainId}
+          authorizedWallet={authorizedWallet}
           headerQuickCode={headerQuickCode}
           onHeaderQuickCodeChange={setHeaderQuickCode}
           onHeaderQuickSubmit={handleHeaderQuickSubmit}
           onNavigateOverview={() => navigateConsole("overview")}
+          onConnectWallet={() => void handleConnectWallet()}
+          onSwitchWalletChain={(chainId) => void handleSwitchWalletChain(chainId)}
         />
 
         <main className="workspace-main">
+          {logoutError && (
+            <div className="logout-error-banner" role="alert">
+              <div>
+                <strong>Cảnh báo phiên đăng nhập: </strong>
+                <span>{logoutError}</span>
+              </div>
+              <button
+                type="button"
+                className="btn-danger btn-xs"
+                disabled={isLoggingOut}
+                onClick={() => void handleLogout()}
+              >
+                {isLoggingOut ? "Đang thử lại..." : "Thử đăng xuất lại"}
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
@@ -745,6 +1215,9 @@ export function App() {
       activePackage={activePackage}
       inspectorJsonText={inspectorJsonText}
       jsonParseError={jsonParseError}
+      inspectorDirty={inspectorDirty}
+      isVerifying={isVerifying}
+      verificationError={verificationError}
       uploadedFileName={uploadedFileName}
       uploadedFileHash={uploadedFileHash}
       verificationReport={verificationReport}
@@ -759,6 +1232,78 @@ export function App() {
       }}
     />
   );
+
+  function renderIssuerPortal(subTab: "batches" | "credentials" | "catalog") {
+    if (!selectedOrg || !session) {
+      return emptyOrgCard;
+    }
+    return (
+      <IssuerPortal
+        state={state}
+        role={session.role}
+        wallet={wallet}
+        subTab={subTab}
+        onSubTabChange={(next) => navigateConsole(next)}
+        selectedOrg={selectedOrg}
+        authorizedWallet={authorizedWallet}
+        orgCourses={orgCourses}
+        orgLearners={orgLearners}
+        orgBatches={orgBatches}
+        selectedBatch={selectedBatch}
+        selectedBatchEntries={selectedBatchEntries}
+        isLoadingBatchEntries={isLoadingBatchEntries}
+        orgCredentials={orgCredentials}
+        learnerSearch={learnerSearch}
+        credStatusFilter={credStatusFilter}
+        publishTxState={publishTxState}
+        publishTxError={publishTxError}
+        isPublishingOnChain={isPublishingOnChain}
+        onLearnerSearchChange={(nextSearch) => {
+          setLearnerSearch(nextSearch);
+          setLearnersPage(1);
+          void refreshWorkspace(session, { learnersSearch: nextSearch, learnersPage: 1 });
+        }}
+        onLearnersPageChange={(nextPage) => {
+          setLearnersPage(nextPage);
+          void refreshWorkspace(session, { learnersPage: nextPage });
+        }}
+        onBatchesPageChange={(nextPage) => {
+          setBatchesPage(nextPage);
+          void refreshWorkspace(session, { batchesPage: nextPage });
+        }}
+        onCredStatusFilterChange={(nextStatus) => {
+          setCredStatusFilter(nextStatus);
+          setCredentialsPage(1);
+          void refreshWorkspace(session, {
+            credentialsStatus: nextStatus,
+            credentialsPage: 1,
+          });
+        }}
+        onCredentialsPageChange={(nextPage) => {
+          setCredentialsPage(nextPage);
+          void refreshWorkspace(session, { credentialsPage: nextPage });
+        }}
+        onReloadWorkspace={() => refreshWorkspace(session)}
+        onReloadBatchAndWorkspace={async (batchId) => {
+          await refreshWorkspace(session);
+          await loadSelectedBatchDetails(batchId);
+        }}
+        onPublishBatchOnChain={handlePublishBatchOnChain}
+        onSelectBatch={(batchId) => {
+          setSelectedBatchId(batchId);
+          setPublishTxState(null);
+          setPublishTxError(null);
+        }}
+        runAction={runAction}
+        onNotify={showNotice}
+        onSelectCredentialForVerify={selectCredentialForVerify}
+        onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
+        onOpenRevokeModal={openRevokeModal}
+        onOpenReissueModal={openReissueModal}
+        onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
+      />
+    );
+  }
 
   return (
     <div className="site-root">
@@ -835,7 +1380,10 @@ export function App() {
               selectedOrg && session ? (
                 <ConsoleOverviewView
                   role={session.role}
+                  issuanceMode={state.issuanceMode}
                   selectedOrg={selectedOrg}
+                  authorizedWallet={authorizedWallet}
+                  pagination={state.pagination}
                   orgCourses={orgCourses}
                   orgLearners={orgLearners}
                   orgBatches={orgBatches}
@@ -853,106 +1401,21 @@ export function App() {
               ),
             )}
           />
-          <Route
-            path="batches"
-            element={guardConsolePage(
-              "batches",
-              selectedOrg && session ? (
-                <IssuerPortal
-                  state={state}
-                  role={session.role}
-                  subTab="batches"
-                  onSubTabChange={(next) => navigateConsole(next)}
-                  selectedOrg={selectedOrg}
-                  orgCourses={orgCourses}
-                  orgLearners={orgLearners}
-                  orgBatches={orgBatches}
-                  selectedBatch={selectedBatch}
-                  selectedBatchEntries={selectedBatchEntries}
-                  orgCredentials={orgCredentials}
-                  onSelectBatch={setSelectedBatchId}
-                  runAction={runAction}
-                  onNotify={showNotice}
-                  onSelectCredentialForVerify={selectCredentialForVerify}
-                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
-                  onOpenRevokeModal={openRevokeModal}
-                  onOpenReissueModal={openReissueModal}
-                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
-                />
-              ) : (
-                emptyOrgCard
-              ),
-            )}
-          />
+          <Route path="batches" element={guardConsolePage("batches", renderIssuerPortal("batches"))} />
           <Route
             path="credentials"
-            element={guardConsolePage(
-              "credentials",
-              selectedOrg && session ? (
-                <IssuerPortal
-                  state={state}
-                  role={session.role}
-                  subTab="credentials"
-                  onSubTabChange={(next) => navigateConsole(next)}
-                  selectedOrg={selectedOrg}
-                  orgCourses={orgCourses}
-                  orgLearners={orgLearners}
-                  orgBatches={orgBatches}
-                  selectedBatch={selectedBatch}
-                  selectedBatchEntries={selectedBatchEntries}
-                  orgCredentials={orgCredentials}
-                  onSelectBatch={setSelectedBatchId}
-                  runAction={runAction}
-                  onNotify={showNotice}
-                  onSelectCredentialForVerify={selectCredentialForVerify}
-                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
-                  onOpenRevokeModal={openRevokeModal}
-                  onOpenReissueModal={openReissueModal}
-                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
-                />
-              ) : (
-                emptyOrgCard
-              ),
-            )}
+            element={guardConsolePage("credentials", renderIssuerPortal("credentials"))}
           />
-          <Route
-            path="catalog"
-            element={guardConsolePage(
-              "catalog",
-              selectedOrg && session ? (
-                <IssuerPortal
-                  state={state}
-                  role={session.role}
-                  subTab="catalog"
-                  onSubTabChange={(next) => navigateConsole(next)}
-                  selectedOrg={selectedOrg}
-                  orgCourses={orgCourses}
-                  orgLearners={orgLearners}
-                  orgBatches={orgBatches}
-                  selectedBatch={selectedBatch}
-                  selectedBatchEntries={selectedBatchEntries}
-                  orgCredentials={orgCredentials}
-                  onSelectBatch={setSelectedBatchId}
-                  runAction={runAction}
-                  onNotify={showNotice}
-                  onSelectCredentialForVerify={selectCredentialForVerify}
-                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
-                  onOpenRevokeModal={openRevokeModal}
-                  onOpenReissueModal={openReissueModal}
-                  onDownloadPackage={(cred) => void handleDownloadPackage(cred)}
-                />
-              ) : (
-                emptyOrgCard
-              ),
-            )}
-          />
+          <Route path="catalog" element={guardConsolePage("catalog", renderIssuerPortal("catalog"))} />
           <Route
             path="admin"
             element={guardConsolePage(
               "admin",
               <SystemAdminPortal
                 state={state}
+                wallet={wallet}
                 runAction={runAction}
+                onConnectWallet={handleConnectWallet}
                 onOrganizationCreated={(createdOrgId) => {
                   if (!selectedOrgId) {
                     setSelectedOrgId(createdOrgId);
@@ -961,7 +1424,28 @@ export function App() {
               />,
             )}
           />
-          <Route path="audit" element={guardConsolePage("events", <AuditTrailPortal state={state} />)} />
+          <Route
+            path="audit"
+            element={guardConsolePage(
+              "events",
+              <AuditTrailPortal
+                state={state}
+                categoryFilter={auditCategoryFilter}
+                onCategoryFilterChange={(nextCategory) => {
+                  setAuditCategoryFilter(nextCategory);
+                  setAuditPage(1);
+                  void refreshWorkspace(session, {
+                    auditAggregateType: nextCategory,
+                    auditPage: 1,
+                  });
+                }}
+                onPageChange={(nextPage) => {
+                  setAuditPage(nextPage);
+                  void refreshWorkspace(session, { auditPage: nextPage });
+                }}
+              />,
+            )}
+          />
           <Route
             path="*"
             element={
@@ -990,9 +1474,15 @@ export function App() {
       {revokeTarget && (
         <RevokeCredentialModal
           target={revokeTarget}
+          issuanceMode={state.issuanceMode}
           reasonText={revokeReasonText}
+          isSubmitting={isRevoking}
+          txState={revokeTxState}
+          errorMessage={revokeTxError}
           onReasonChange={setRevokeReasonText}
-          onClose={() => setRevokeTarget(null)}
+          onClose={() => {
+            if (!isRevoking) setRevokeTarget(null);
+          }}
           onSubmit={(ev) => void handleConfirmRevoke(ev)}
         />
       )}

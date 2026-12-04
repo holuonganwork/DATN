@@ -1,11 +1,14 @@
 import type {
   BatchStatus,
+  BlockchainTxStatus,
   ConsolePage,
   CredentialStatus,
+  IssuanceMode,
   OrganizationStatus,
   PublicPage,
   TrustedChain,
   UserRole,
+  VerificationReport,
   VerifyResult,
 } from "./types";
 
@@ -93,29 +96,47 @@ export const roleDescriptions: Record<UserRole, string> = {
     "Giám sát độc lập toàn bộ lịch sử sự kiện, đối chiếu giao dịch neo lô và trạng thái thu hồi trên chuỗi.",
 };
 
-export const verifyMeta: Record<
-  VerifyResult,
-  { badge: string; title: string; summary: string; tone: "valid" | "danger" | "warn" }
-> = {
+export const issuanceModeLabels: Record<IssuanceMode, string> = {
+  OFF_CHAIN: "Off-chain Registry",
+  MOCK: "Mock EVM Gateway",
+  EVM: "On-chain EVM",
+};
+
+export const blockchainTxStatusLabels: Record<BlockchainTxStatus, string> = {
+  AWAITING_SIGNATURE: "Chờ ký ví EVM",
+  SUBMITTED: "Đã gửi lên mạng, chờ block",
+  CONFIRMED: "Đã xác nhận trên chuỗi",
+  FAILED: "Giao dịch thất bại",
+  UNKNOWN: "Chưa xác định (RPC tạm gián đoạn)",
+};
+
+export interface VerdictDisplayMeta {
+  badge: string;
+  title: string;
+  summary: string;
+  tone: "valid" | "danger" | "warn";
+}
+
+export const verifyMeta: Record<VerifyResult, VerdictDisplayMeta> = {
   VALID: {
     badge: "HỢP LỆ (VALID)",
     title: "Chứng chỉ toàn vẹn, hợp lệ và đang có hiệu lực",
     summary:
-      "Dữ liệu chuẩn hóa JCS, bằng chứng nhánh Merkle, chữ ký ví đơn vị đào tạo và trạng thái trên hợp đồng thông minh đều trùng khớp tuyệt đối.",
+      "Dữ liệu chuẩn hóa JCS, bằng chứng nhánh Merkle và bản ghi sổ đăng ký trùng khớp, chưa ghi nhận thu hồi hoặc hết hạn.",
     tone: "valid",
   },
   INVALID: {
     badge: "SAI BẰNG CHỨNG (INVALID)",
     title: "Dữ liệu chứng chỉ, nhánh Merkle hoặc nguồn phát hành không hợp lệ",
     summary:
-      "Nội dung trong gói chứng chỉ hoặc file PDF đã bị chỉnh sửa, hoặc nhánh chứng minh Merkle không dẫn tới gốc lô đã neo trên blockchain.",
+      "Nội dung trong gói chứng chỉ hoặc bằng chứng Merkle không khớp với bản ghi đã phát hành.",
     tone: "danger",
   },
   REVOKED: {
     badge: "ĐÃ THU HỒI (REVOKED)",
-    title: "Chứng chỉ đã bị đơn vị đào tạo thu hồi trên chuỗi",
+    title: "Chứng chỉ đã bị đơn vị đào tạo thu hồi",
     summary:
-      "Bằng chứng phát hành gốc tồn tại nhưng chứng chỉ này đã bị thu hồi chính thức trên hợp đồng thông minh và không còn giá trị sử dụng.",
+      "Bằng chứng phát hành gốc tồn tại nhưng chứng chỉ này đã bị thu hồi chính thức và không còn giá trị sử dụng.",
     tone: "danger",
   },
   SUPERSEDED: {
@@ -134,16 +155,65 @@ export const verifyMeta: Record<
   },
   INDETERMINATE: {
     badge: "CHƯA XÁC ĐỊNH (INDETERMINATE)",
-    title: "Giao dịch neo lô đang chờ xác nhận khối hoặc thiếu kết nối RPC",
+    title: "Không thể xác nhận trạng thái On-chain",
     summary:
-      "Lô chứng chỉ đang ở trạng thái chờ xác nhận (PENDING_CHAIN) hoặc chưa thể truy vấn trạng thái hợp đồng thông minh.",
+      "Lô chứng chỉ đang chờ xác nhận khối hoặc kết nối EVM RPC hiện không khả dụng nên chưa thể kết luận hiệu lực.",
     tone: "warn",
   },
   NOT_FOUND: {
     badge: "KHÔNG TÌM THẤY (NOT FOUND)",
     title: "Không tìm thấy chứng chỉ hoặc lô phát hành trên sổ đăng ký",
     summary:
-      "Mã chứng chỉ hoặc mã lô phát hành chưa được neo lên hợp đồng thông minh hoặc không tồn tại trong hệ thống.",
+      "Mã chứng chỉ hoặc mã lô phát hành không tồn tại hoặc chưa được phát hành trong hệ thống.",
     tone: "danger",
   },
 };
+
+export function resolveVerificationVerdictMeta(report: VerificationReport): VerdictDisplayMeta {
+  const base = verifyMeta[report.result];
+  const anchorCheck = report.checks.find(
+    (c) => c.key === "on_chain_anchor" || c.name === "on_chain_anchor",
+  );
+  const revocationCheck = report.checks.find(
+    (c) => c.key === "revocation" || c.name === "revocation",
+  );
+
+  if (report.result === "VALID") {
+    if (anchorCheck?.status === "PASS") {
+      return {
+        ...base,
+        title: "Chứng chỉ toàn vẹn, hợp lệ và đã đối chiếu On-chain",
+        summary:
+          "Dữ liệu chuẩn hóa JCS, nhánh Merkle và gốc neo trên hợp đồng thông minh (on-chain) đều trùng khớp, chứng chỉ chưa bị thu hồi.",
+      };
+    }
+    return {
+      ...base,
+      title: "Chứng chỉ hợp lệ (Xác thực Off-chain)",
+      summary:
+        "Dữ liệu JCS, nhánh Merkle và sổ đăng ký cơ sở dữ liệu trùng khớp. Kiểm tra hợp đồng thông minh on-chain đang ở trạng thái bỏ qua (SKIPPED).",
+    };
+  }
+
+  if (report.result === "REVOKED") {
+    const onChainRevoked =
+      anchorCheck?.status === "PASS" ||
+      (revocationCheck?.detail?.toLowerCase().includes("on-chain") ?? false);
+    if (onChainRevoked) {
+      return {
+        ...base,
+        title: "Chứng chỉ đã bị thu hồi (Xác nhận trên Blockchain)",
+        summary:
+          "Bằng chứng phát hành gốc tồn tại nhưng chứng chỉ đã bị đơn vị đào tạo thu hồi chính thức trên hợp đồng thông minh.",
+      };
+    }
+    return {
+      ...base,
+      title: "Chứng chỉ đã bị thu hồi trên sổ đăng ký",
+      summary:
+        "Đơn vị đào tạo đã ghi nhận lệnh thu hồi chứng chỉ trên hệ thống; chứng chỉ này không còn giá trị pháp lý.",
+    };
+  }
+
+  return base;
+}
