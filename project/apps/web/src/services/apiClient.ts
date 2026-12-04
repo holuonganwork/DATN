@@ -7,43 +7,74 @@ export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
   unauthorizedHandler = handler;
 };
 
+export interface ApiErrorDetails {
+  validationErrors?: string[];
+  rowErrors?: Array<{ row: number; subjectRef?: string; errors: string[] }>;
+  [key: string]: unknown;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details?: ApiErrorDetails;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: ApiErrorDetails) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
+  contentType?: string;
   idempotencyKey?: string;
   skipUnauthorizedHandler?: boolean;
 }
 
+export interface ApiResponseMeta {
+  correlationId?: string;
+  page?: number;
+  pageSize?: number;
+  total?: number;
+}
+
 interface ApiResponseBody<T> {
   data?: T;
+  meta?: ApiResponseMeta;
   error?: {
     code?: string;
     message?: string;
-    details?: {
-      validationErrors?: string[];
-    };
+    details?: ApiErrorDetails;
   };
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, idempotencyKey, skipUnauthorizedHandler = false } = options;
+export async function apiRequestDetailed<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T; meta: ApiResponseMeta; status: number }> {
+  const {
+    method = "GET",
+    body,
+    contentType,
+    idempotencyKey,
+    skipUnauthorizedHandler = false,
+  } = options;
   const headers: Record<string, string> = {
     Accept: "application/json",
   };
+  let serializedBody: string | undefined;
   if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
+    if (contentType === "text/csv" && typeof body === "string") {
+      headers["Content-Type"] = "text/csv";
+      serializedBody = body;
+    } else {
+      headers["Content-Type"] = contentType ?? "application/json";
+      serializedBody = JSON.stringify(body);
+    }
   }
   if (idempotencyKey) {
     headers["Idempotency-Key"] = idempotencyKey;
@@ -55,7 +86,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers,
       credentials: "include",
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: serializedBody,
     });
   } catch {
     throw new ApiError(
@@ -82,8 +113,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       Array.isArray(validationErrors) && validationErrors.length > 0
         ? `${baseMessage}: ${validationErrors.join("; ")}`
         : baseMessage;
-    throw new ApiError(response.status, payload.error?.code ?? "HTTP_ERROR", fullMessage);
+    throw new ApiError(
+      response.status,
+      payload.error?.code ?? "HTTP_ERROR",
+      fullMessage,
+      payload.error?.details,
+    );
   }
 
-  return payload.data as T;
+  return {
+    data: payload.data as T,
+    meta: payload.meta ?? {},
+    status: response.status,
+  };
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const result = await apiRequestDetailed<T>(path, options);
+  return result.data;
 }

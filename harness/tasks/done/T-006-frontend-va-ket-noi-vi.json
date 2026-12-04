@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "id": "T-006",
+  "title": "Frontend và kết nối ví",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Hoàn thiện Frontend React/Vite: tích hợp EIP-1193 wallet adapter, quản lý ví EVM trong Admin Portal, luồng ký on-chain publish/revoke, nhập CSV/JSON hàng loạt với lỗi từng dòng, phân trang chuẩn & bỏ N+1, khắc phục 8 lỗi Web từ audit T-038 và kiểm thử Playwright E2E.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md",
+    "project/docs/Phase2.md",
+    "project/docs/api-contract.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/apps/web/",
+      "project/docs/",
+      "project/.env.example"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-006-frontend-va-ket-noi-vi.json",
+      "harness/tasks/done/T-006-frontend-va-ket-noi-vi.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "project/apps/api/",
+      "project/contracts/",
+      "project/packages/",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-005"
+  ],
+  "preconditions": [
+    "Task T-005 đã hoàn thành với đầy đủ API ví, intent, chain-submissions, CSV import và Anvil verification.",
+    "Container PostgreSQL certchain-postgres đang chạy trên cổng 5433."
+  ],
+  "implementation_notes": [
+    "Giao diện quản trị, issuer, verifier công khai, kết nối REST API off-chain và URL routing nhiều cấp đã được xây dựng bằng React 18, Vite 8, TypeScript, React Router v6 và CSS thuần tại project/apps/web (T-018..T-033).",
+    "T-006 bổ sung EIP-1193 wallet adapter thuần (không cần wagmi), mode awareness từ GET /v1/health (OFF_CHAIN | MOCK | EVM), Admin quản lý ví & ký on-chain, Issuer CSV import & ký publishBatch/revokeCredential, phân trang chuẩn bỏ N+1 (#5), xử lý toàn bộ 8 lỗi Web từ T-038 (#2,#3,#4,#5,#6,#7,#12,#13) và bộ kiểm thử Playwright E2E trên live Anvil + API + Postgres."
+  ],
+  "checklist": [
+    "Khắc phục #13: đồng bộ @vitejs/plugin-react lên ^6.3.1 khớp vite ^8.3.8 và cài đặt @playwright/test.",
+    "Xây dựng EIP-1193 wallet adapter thuần và trạng thái kết nối ví trên ConsoleTopbar/Sidebar.",
+    "Mở lại giao diện cấp phép và thu hồi ví EVM trong SystemAdminPortal kèm nút ký registerIssuer / authorizeIssuerWallet / revokeIssuerWallet on-chain.",
+    "Tích hợp luồng ký publishBatch và revokeCredential (AWAITING_SIGNATURE/SUBMITTED/CONFIRMED/FAILED, reject recovery, link explorer).",
+    "Bổ sung giao diện nhập danh sách học viên/lô từ file CSV/JSON và hiển thị lỗi từng dòng.",
+    "Khắc phục #5: bỏ N+1 getBatch và thay thế pageSize=100 bằng phân trang server-side dùng meta pagination.",
+    "Khắc phục #2, #3, #4, #6, #7, #12 theo báo cáo audit T-038.",
+    "Viết và chạy thành công bộ kiểm thử Playwright E2E trên live Anvil + API + Postgres."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Issuer và Admin có thể quản lý ví EVM, import CSV xem lỗi từng dòng, freeze batch, kết nối ví EIP-1193, ký transaction publish/revoke và xem receipt thực tế cùng verifier công khai chính xác.",
+      "verification": "Playwright E2E tests PASS cùng tsc --noEmit, vite build, validate-web.mjs và npm ls clean."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "web-peer-deps",
+      "command": "npm.cmd ls vite @vitejs/plugin-react --all",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-structure",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "web-peer-deps-check",
+      "command": "npm.cmd ls vite @vitejs/plugin-react --all",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-build-check",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-structure-check",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-e2e-playwright",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/web",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Web app hoàn chỉnh cho Admin, Issuer và Verifier với kết nối ví EIP-1193.",
+    "Xử lý đầy đủ 8 phát hiện Web từ audit T-038.",
+    "Bộ kiểm thử Playwright E2E chạy qua Anvil + Backend API + Postgres."
+  ],
+  "out_of_scope": [
+    "Sửa mã nguồn Backend API, Smart Contract hoặc packages/blockchain.",
+    "Worker đồng bộ nền định kỳ (T-008)."
+  ],
+  "risks": [
+    "Thao tác ký ví trình duyệt phụ thuộc Chain ID khớp giữa ví người dùng và cấu hình anchor tin cậy.",
+    "Playwright Chromium cần tương thích với bộ binary trình duyệt đã cài trên Windows."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/06-frontend-va-ket-noi-vi.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 5–6",
+  "completed_at": "2026-12-04T18:50:13.762Z"
+}

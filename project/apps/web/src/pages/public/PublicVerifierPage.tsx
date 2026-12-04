@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react";
 import {
-  verifyMeta,
+  resolveVerificationVerdictMeta,
   type AppState,
   type CredentialPackage,
   type VerificationReport,
@@ -18,6 +18,9 @@ interface PublicVerifierViewProps {
   activePackage: CredentialPackage | null;
   inspectorJsonText: string;
   jsonParseError: string | null;
+  inspectorDirty: boolean;
+  isVerifying: boolean;
+  verificationError: string | null;
   uploadedFileName: string | null;
   uploadedFileHash: string | undefined;
   verificationReport: VerificationReport | null;
@@ -39,6 +42,9 @@ export function PublicVerifierView({
   activePackage,
   inspectorJsonText,
   jsonParseError,
+  inspectorDirty,
+  isVerifying,
+  verificationError,
   uploadedFileName,
   uploadedFileHash,
   verificationReport,
@@ -49,7 +55,7 @@ export function PublicVerifierView({
   onAttachmentFileUpload,
   onClearAttachment,
 }: PublicVerifierViewProps) {
-  const verdict = verificationReport ? verifyMeta[verificationReport.result] : null;
+  const verdict = verificationReport ? resolveVerificationVerdictMeta(verificationReport) : null;
   const matchedCred = verificationReport?.credential;
   const issuerName =
     matchedCred?.organization.displayName ??
@@ -112,8 +118,8 @@ export function PublicVerifierView({
                   placeholder="Nhập mã định danh chứng chỉ..."
                   aria-label="Mã chứng chỉ"
                 />
-                <button type="submit" className="btn-primary">
-                  Xác thực ngay
+                <button type="submit" className="btn-primary" disabled={isVerifying}>
+                  {isVerifying ? "Đang xác thực..." : "Xác thực ngay"}
                 </button>
               </form>
 
@@ -137,8 +143,9 @@ export function PublicVerifierView({
                   <span className="eyebrow">PHƯƠNG THỨC 3: TÍNH BĂM FILE PDF (HIỂN THỊ)</span>
                   <h3>Tính mã băm SHA-256 của file PDF</h3>
                   <p>
-                    Tính hàm băm SHA-256 trên trình duyệt để tham chiếu thủ công. Ở chế độ off-chain,
-                    bước <code>pdf_sha256</code> trên Backend trả trạng thái <code>SKIPPED</code>.
+                    Tính hàm băm SHA-256 trên trình duyệt để tham chiếu thủ công. Khi chưa bật kiểm
+                    tra file đính kèm, bước <code>pdf_sha256</code> trả trạng thái{" "}
+                    <code>SKIPPED</code>.
                   </p>
                   <div className="button-row">
                     <label className="file-upload-btn">
@@ -186,6 +193,7 @@ export function PublicVerifierView({
 
               <textarea
                 className="json-editor"
+                aria-label="Nội dung JSON Credential Package"
                 rows={16}
                 value={inspectorJsonText}
                 onChange={(event) => onInspectorTextChange(event.target.value)}
@@ -199,14 +207,37 @@ export function PublicVerifierView({
         </div>
 
         <div className="panel-card">
-          {!verificationReport || !verdict ? (
+          {isVerifying ? (
             <div className="verifier-empty-state">
-              <span className="eyebrow">TRẠNG THÁI CHỜ XÁC THỰC</span>
-              <h2>Chưa có dữ liệu chứng chỉ được nạp để kiểm định</h2>
+              <span className="eyebrow">ĐANG XÁC THỰC</span>
+              <h2>Đang đối chiếu mật mã &amp; trạng thái chứng chỉ...</h2>
               <p className="panel-desc">
-                Vui lòng nhập mã định danh chứng chỉ ở khung bên trái và nhấn{" "}
-                <strong>Xác thực ngay</strong>, hoặc tải lên tệp gói chứng chỉ <code>.json</code>{" "}
-                để Backend thực hiện đối chiếu mật mã.
+                Hệ thống đang kiểm tra payload digest, nhánh Merkle và trạng thái phát hành/thu hồi.
+              </p>
+            </div>
+          ) : verificationError ? (
+            <div className="verdict-banner tone-danger">
+              <div className="verdict-top">
+                <span className="verdict-badge">KHÔNG THỂ KIỂM ĐỊNH (UNAVAILABLE)</span>
+                {lookupCode && <span className="verdict-code">{lookupCode}</span>}
+              </div>
+              <h2>Không thể truy vấn kết quả xác thực từ máy chủ</h2>
+              <p>{verificationError}</p>
+            </div>
+          ) : !verificationReport || !verdict ? (
+            <div className="verifier-empty-state">
+              <span className="eyebrow">
+                {inspectorDirty ? "DỮ LIỆU ĐÃ THAY ĐỔI" : "TRẠNG THÁI CHỜ XÁC THỰC"}
+              </span>
+              <h2>
+                {inspectorDirty
+                  ? "Nội dung JSON vừa thay đổi — đang chờ đối chiếu lại"
+                  : "Chưa có dữ liệu chứng chỉ được nạp để kiểm định"}
+              </h2>
+              <p className="panel-desc">
+                {inspectorDirty
+                  ? "Kết quả kiểm định trước đó đã được xóa để tránh hiển thị sai lệch. Chờ hệ thống đối chiếu hoặc sửa JSON cho đúng cấu trúc."
+                  : "Vui lòng nhập mã định danh chứng chỉ ở khung bên trái và nhấn Xác thực ngay, hoặc tải lên tệp gói chứng chỉ .json để Backend thực hiện đối chiếu mật mã."}
               </p>
             </div>
           ) : (
@@ -224,7 +255,7 @@ export function PublicVerifierView({
                 {matchedCred?.status === "REVOKED" && (
                   <div className="lineage-alert danger">
                     <strong>Lý do thu hồi ({formatDateTime(matchedCred.revokedAt)}):</strong>{" "}
-                    {matchedCred.revokedReason}
+                    {matchedCred.revokedReason ?? "Đơn vị đào tạo đã thu hồi trên sổ/hợp đồng"}
                   </div>
                 )}
 

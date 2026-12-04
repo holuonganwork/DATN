@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
-import { organizationStatusLabels, type AppState, type Credential } from "../../domain";
+import {
+  issuanceModeLabels,
+  organizationStatusLabels,
+  type AppState,
+  type Credential,
+} from "../../domain";
+import { shortHash } from "../../services";
 
 interface PublicDirectoryViewProps {
   state: AppState;
@@ -91,11 +97,20 @@ export function PublicDirectoryView({
                 <div className="kv-list">
                   <div className="kv-row">
                     <span>Ví EVM ủy quyền</span>
-                    <code>Cấu hình ở giai đoạn on-chain (T-004/T-005)</code>
+                    <code>
+                      {(() => {
+                        const activeWallet = (state.walletsByOrgId[org.id] ?? []).find(
+                          (w) => w.status === "AUTHORIZED",
+                        );
+                        return activeWallet
+                          ? `${shortHash(activeWallet.address, 8, 6)} (Chain ${activeWallet.chainId})`
+                          : "Quản lý trong Cổng Quản trị";
+                      })()}
+                    </code>
                   </div>
                   <div className="kv-row">
                     <span>Chế độ phát hành</span>
-                    <strong>Off-chain API · Chain ID 31337</strong>
+                    <strong>{issuanceModeLabels[state.issuanceMode]}</strong>
                   </div>
                   <div className="kv-row">
                     <span>Số lô đã xác nhận phát hành</span>

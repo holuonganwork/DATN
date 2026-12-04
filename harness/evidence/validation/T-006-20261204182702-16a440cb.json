@@ -1,0 +1,28 @@
+{
+  "task_id": "T-006",
+  "run_id": "20261204182702-16a440cb",
+  "status": "passed",
+  "audit_findings_fixed": [
+    "#2: Clear stale verification report & guard out-of-order lookups via verifySeqRef",
+    "#3: Honest verification verdict titles/summaries matching actual on_chain_anchor status",
+    "#4: Strict runtime validation of CredentialPackage field types via validateCredentialPackage",
+    "#5: Remove N+1 getBatch fan-out and wire server-side pagination via meta totals",
+    "#6: Keep active session & show retry banner when POST /v1/auth/logout fails",
+    "#7: Match target.id cleanly in handleConfirmRevoke before refreshing verification",
+    "#12: Allow Reissue for both ISSUED and REVOKED credentials when not yet superseded",
+    "#13: Upgrade @vitejs/plugin-react to ^6.3.1 matching vite ^8.3.8 with zero ELSPROBLEMS"
+  ],
+  "checks": {
+    "peer_deps": "npm.cmd ls vite @vitejs/plugin-react --all",
+    "build": "npm.cmd run build (tsc --noEmit && vite build)",
+    "structure": "node scripts/validate-web.mjs",
+    "e2e_playwright": {
+      "command": "npm.cmd run test:e2e",
+      "script": "scripts/run-e2e.mjs",
+      "spec": "e2e/app.spec.ts",
+      "tests_passed": 2,
+      "tests_total": 2,
+      "mode": "EVM (live Anvil 31337 + Backend API + PostgreSQL certchain_test)"
+    }
+  }
+}

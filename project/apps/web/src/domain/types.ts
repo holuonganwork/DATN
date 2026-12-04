@@ -23,7 +23,138 @@ export type VerifyResult =
   | "INDETERMINATE"
   | "NOT_FOUND";
 
-export type CheckStatus = "PASS" | "FAIL" | "UNAVAILABLE" | "SKIPPED";
+export type VerificationCheckStatus = "PASS" | "FAIL" | "UNAVAILABLE" | "SKIPPED";
+export type CheckStatus = VerificationCheckStatus;
+export type IssuanceMode = "OFF_CHAIN" | "MOCK" | "EVM";
+export type BlockchainOperation = "PUBLISH_BATCH" | "REVOKE_CREDENTIAL";
+export type BlockchainTxStatus =
+  | "AWAITING_SIGNATURE"
+  | "SUBMITTED"
+  | "CONFIRMED"
+  | "FAILED"
+  | "UNKNOWN";
+
+export interface HealthStatus {
+  status: string;
+  database: string;
+  mode: IssuanceMode;
+}
+
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface PaginatedList<T> {
+  items: T[];
+  pagination: PaginationMeta;
+}
+
+export interface IssuerWallet {
+  id: string;
+  organizationId: string;
+  chainId: number;
+  address: string;
+  status: "AUTHORIZED" | "REVOKED";
+  authorizedById: string;
+  authorizedAt: string;
+  revokedAt: string | null;
+  revocationReason: string | null;
+}
+
+export interface WalletAuthorizeResponse {
+  wallet: IssuerWallet;
+  onChainIntents: {
+    chainId: number;
+    registryAddress: string;
+    issuerId: string;
+    walletAddress: string;
+    registerIssuerCalldata: string;
+    authorizeWalletCalldata: string;
+  };
+}
+
+export interface WalletRevokeResponse {
+  wallet: IssuerWallet;
+  onChainIntents: {
+    chainId: number;
+    registryAddress: string;
+    issuerId: string;
+    walletAddress: string;
+    revokeWalletCalldata: string;
+  };
+}
+
+export interface PublishIntentResponse {
+  transactionId: string;
+  batchId: string;
+  chainId: number;
+  registryAddress: string;
+  issuerId: string;
+  walletAddress: string;
+  merkleRoot: string;
+  calldata: string;
+  idempotencyKey: string;
+  status: string;
+}
+
+export interface RevokeIntentResponse {
+  transactionId: string;
+  credentialId: string;
+  batchId: string;
+  chainId: number;
+  registryAddress: string;
+  issuerId: string;
+  walletAddress: string;
+  leaf: string;
+  proof: string[];
+  calldata: string;
+  idempotencyKey: string;
+  status: string;
+}
+
+export interface BlockchainTransaction {
+  id: string;
+  operation: BlockchainOperation;
+  chainId: number;
+  registryAddress: string;
+  organizationId: string;
+  batchId: string | null;
+  credentialId: string | null;
+  walletAddress: string;
+  txHash: string | null;
+  status: BlockchainTxStatus;
+  blockNumber: number | null;
+  failureCode: string | null;
+  failureMessage: string | null;
+  confirmedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ImportRowError {
+  row: number;
+  subjectRef?: string;
+  errors: string[];
+}
+
+export interface WalletConnectionState {
+  available: boolean;
+  connected: boolean;
+  address: string | null;
+  chainId: number | null;
+  isConnecting: boolean;
+  error: string | null;
+}
+
+export interface AppPaginationState {
+  batches: PaginationMeta;
+  credentials: PaginationMeta;
+  learners: PaginationMeta;
+  courses: PaginationMeta;
+  events: PaginationMeta;
+}
 
 export type PublicPage = "home" | "verifier" | "directory" | "standards";
 export type ConsolePage = "overview" | "batches" | "credentials" | "catalog" | "admin" | "events";
@@ -276,12 +407,15 @@ export interface VerificationReport {
 }
 
 export interface AppState {
+  issuanceMode: IssuanceMode;
   organizations: Organization[];
   courses: Course[];
   learners: Learner[];
-  batches: Batch[];
+  batches: BatchSummary[];
   credentials: Credential[];
   events: AuditEvent[];
+  walletsByOrgId: Record<string, IssuerWallet[]>;
+  pagination: AppPaginationState;
 }
 
 export type RunAction = <T>(

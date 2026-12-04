@@ -243,3 +243,109 @@
   gap: 10px;
 }
 
+.csv-import-box {
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.csv-import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.csv-import-head h3 {
+  margin: 4px 0 4px;
+  font-size: 14px;
+}
+
+.csv-import-head .panel-desc {
+  margin-bottom: 0;
+}
+
+.btn-xs-label {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.csv-textarea {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-primary);
+  resize: vertical;
+}
+
+.csv-import-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.csv-errors-wrap {
+  margin-top: 6px;
+  border: 1px solid var(--status-danger-border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+}
+
+.onchain-intent-box,
+.onchain-tx-banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.onchain-intent-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onchain-tx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wallet-cell-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.tx-hash-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.wallet-step-status {
+  margin-top: 4px;
+}
+

@@ -1,21 +1,32 @@
 import { useState, type FormEvent } from "react";
+import { CsvImportBox } from "../../components/ui/CsvImportBox";
+import { PaginationBar } from "../../components/ui/PaginationBar";
 import {
   BATCH_PIPELINE_STEPS,
   batchStatusLabels,
+  blockchainTxStatusLabels,
+  issuanceModeLabels,
   type AppState,
   type BatchEntry,
+  type BatchSummary,
+  type BlockchainTransaction,
   type Credential,
   type IssuerSubTab,
+  type IssuerWallet,
   type NoticeBanner,
+  type PaginationMeta,
   type RunAction,
   type UserRole,
+  type WalletConnectionState,
 } from "../../domain";
 import {
   addBatchEntry,
   approveBatch,
+  buildExplorerTxUrl,
   createBatch,
   formatDateTime,
   freezeBatch,
+  importBatchEntries,
   publishBatch,
   removeBatchEntry,
   shortHash,
@@ -25,14 +36,24 @@ import {
 interface IssuerBatchesTabProps {
   state: AppState;
   role: UserRole;
+  wallet: WalletConnectionState;
   selectedOrg: AppState["organizations"][number];
+  authorizedWallet: IssuerWallet | null;
   orgCourses: AppState["courses"];
   orgLearners: AppState["learners"];
   orgBatches: AppState["batches"];
-  selectedBatch: AppState["batches"][number] | undefined;
+  batchesPagination: PaginationMeta;
+  selectedBatch: BatchSummary | undefined;
   selectedBatchEntries: BatchEntry[];
+  isLoadingBatchEntries: boolean;
+  publishTxState: BlockchainTransaction | null;
+  publishTxError: string | null;
+  isPublishingOnChain: boolean;
+  onBatchesPageChange: (page: number) => void;
   onSelectBatch: (batchId: string) => void;
   onSubTabChange: (tab: IssuerSubTab) => void;
+  onReloadBatchAndWorkspace: (batchId: string) => Promise<void>;
+  onPublishBatchOnChain: (batch: BatchSummary) => Promise<void>;
   runAction: RunAction;
   onNotify: (tone: NoticeBanner["tone"], message: string) => void;
   onSelectCredentialForVerify: (credential: Credential) => void;
@@ -42,14 +63,24 @@ interface IssuerBatchesTabProps {
 export function IssuerBatchesTab({
   state,
   role,
+  wallet,
   selectedOrg,
+  authorizedWallet,
   orgCourses,
   orgLearners,
   orgBatches,
+  batchesPagination,
   selectedBatch,
   selectedBatchEntries,
+  isLoadingBatchEntries,
+  publishTxState,
+  publishTxError,
+  isPublishingOnChain,
+  onBatchesPageChange,
   onSelectBatch,
   onSubTabChange,
+  onReloadBatchAndWorkspace,
+  onPublishBatchOnChain,
   runAction,
   onNotify,
   onSelectCredentialForVerify,
@@ -62,6 +93,8 @@ export function IssuerBatchesTab({
   const [entryResult, setEntryResult] = useState<string>("");
   const [entryIssuedDate, setEntryIssuedDate] = useState<string>("");
   const [entryExpiresDate, setEntryExpiresDate] = useState<string>("");
+
+  const isOnChainMode = state.issuanceMode !== "OFF_CHAIN";
 
   async function handleCreateBatch(event: FormEvent) {
     event.preventDefault();
@@ -102,13 +135,35 @@ export function IssuerBatchesTab({
     setEntryExpiresDate("");
   }
 
+  async function handleImportEntriesCsv(csvText: string): Promise<string> {
+    if (!selectedBatch) {
+      throw new Error("Vui lòng chọn lô phát hành trước khi nhập CSV.");
+    }
+    const res = await importBatchEntries(selectedBatch.id, { csv: csvText });
+    await onReloadBatchAndWorkspace(selectedBatch.id);
+    return `Đã nhập ${res.importedCount} hồ sơ vào lô ${selectedBatch.code} (tạo mới ${res.createdLearnersCount} học viên).`;
+  }
+
+  const canPublishOnChain =
+    selectedBatch &&
+    (selectedBatch.status === "FROZEN" ||
+      selectedBatch.status === "FAILED" ||
+      selectedBatch.status === "PENDING_CHAIN");
+
+  const activeExplorerUrl =
+    publishTxState?.txHash && selectedBatch
+      ? buildExplorerTxUrl(selectedBatch.chainId, publishTxState.txHash)
+      : null;
+
   return (
     <div className="issuer-batch-layout">
       <aside className="panel-card batch-sidebar">
         <div className="panel-head">
           <div>
             <span className="eyebrow">DANH SÁCH LÔ CHỨNG CHỈ</span>
-            <h2>Lô của {selectedOrg.code}</h2>
+            <h2>
+              Lô của {selectedOrg.code} ({batchesPagination.total})
+            </h2>
           </div>
         </div>
 
@@ -131,7 +186,9 @@ export function IssuerBatchesTab({
                         ? "tone-valid"
                         : batch.status === "DRAFT"
                           ? "tone-info"
-                          : "tone-warn"
+                          : batch.status === "FAILED"
+                            ? "tone-danger"
+                            : "tone-warn"
                     }`}
                   >
                     {batchStatusLabels[batch.status]}
@@ -143,6 +200,12 @@ export function IssuerBatchesTab({
             ))
           )}
         </div>
+
+        <PaginationBar
+          pagination={batchesPagination}
+          itemLabel="lô"
+          onPageChange={onBatchesPageChange}
+        />
 
         <form className="compact-form" onSubmit={(event) => void handleCreateBatch(event)}>
           <span className="eyebrow">KHỞI TẠO LÔ MỚI (UC-03)</span>
@@ -196,10 +259,15 @@ export function IssuerBatchesTab({
                         ? "tone-valid"
                         : selectedBatch.status === "DRAFT"
                           ? "tone-info"
-                          : "tone-warn"
+                          : selectedBatch.status === "FAILED"
+                            ? "tone-danger"
+                            : "tone-warn"
                     }`}
                   >
                     {batchStatusLabels[selectedBatch.status]}
+                  </span>
+                  <span className="status-pill tone-info">
+                    {issuanceModeLabels[state.issuanceMode]}
                   </span>
                 </div>
                 <h2>{selectedBatch.title}</h2>
@@ -261,11 +329,11 @@ export function IssuerBatchesTab({
                       );
                     }}
                   >
-                    Bước 4: Đóng băng & Dựng Merkle Root →
+                    Bước 4: Đóng băng &amp; Dựng Merkle Root →
                   </button>
                 )}
 
-                {selectedBatch.status === "FROZEN" && (
+                {!isOnChainMode && selectedBatch.status === "FROZEN" && (
                   <button
                     type="button"
                     className="btn-primary"
@@ -280,17 +348,96 @@ export function IssuerBatchesTab({
                   </button>
                 )}
 
-                {selectedBatch.status === "PENDING_CHAIN" && (
+                {isOnChainMode && canPublishOnChain && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={isPublishingOnChain}
+                    onClick={() => void onPublishBatchOnChain(selectedBatch)}
+                  >
+                    {isPublishingOnChain
+                      ? "Đang ký & xác nhận chuỗi..."
+                      : selectedBatch.status === "FAILED"
+                        ? "Thử ký & Phát hành Lô lại →"
+                        : "Bước 5: Ký & Phát hành Lô On-chain →"}
+                  </button>
+                )}
+
+                {!isOnChainMode && selectedBatch.status === "PENDING_CHAIN" && (
                   <span className="status-pill tone-warn">Đang chờ xác nhận</span>
                 )}
               </div>
             </div>
 
+            {isOnChainMode && (canPublishOnChain || publishTxState || publishTxError) && (
+              <div className="onchain-tx-banner">
+                <div className="onchain-tx-head">
+                  <div>
+                    <span className="eyebrow">TRẠNG THÁI GIAO DỊCH ON-CHAIN (PUBLISH BATCH)</span>
+                    <strong>
+                      Ví ủy quyền đơn vị:{" "}
+                      <code>
+                        {authorizedWallet
+                          ? `${shortHash(authorizedWallet.address, 8, 6)} (Chain ${authorizedWallet.chainId})`
+                          : "Chưa gán ví EVM"}
+                      </code>{" "}
+                      · Ví đang kết nối:{" "}
+                      <code>
+                        {wallet.connected && wallet.address
+                          ? `${shortHash(wallet.address, 8, 6)} (Chain ${wallet.chainId ?? "?"})`
+                          : "Chưa kết nối"}
+                      </code>
+                    </strong>
+                  </div>
+                  {publishTxState && (
+                    <span
+                      className={`status-pill ${
+                        publishTxState.status === "CONFIRMED"
+                          ? "tone-valid"
+                          : publishTxState.status === "FAILED"
+                            ? "tone-danger"
+                            : "tone-warn"
+                      }`}
+                    >
+                      {blockchainTxStatusLabels[publishTxState.status]}
+                    </span>
+                  )}
+                </div>
+
+                {publishTxState?.txHash && (
+                  <div className="tx-hash-line">
+                    <span>Tx Hash: </span>
+                    <code>{publishTxState.txHash}</code>
+                    {publishTxState.blockNumber !== null && (
+                      <span> · Block #{publishTxState.blockNumber}</span>
+                    )}
+                    {activeExplorerUrl && (
+                      <a href={activeExplorerUrl} target="_blank" rel="noreferrer">
+                        Mở Block Explorer ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {(publishTxError || publishTxState?.failureMessage) && (
+                  <div className="inline-error">
+                    {publishTxError ?? publishTxState?.failureMessage}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="pipeline-stepper">
               {BATCH_PIPELINE_STEPS.map((stepStatus, index) => {
                 const currentIdx = BATCH_PIPELINE_STEPS.indexOf(selectedBatch.status);
                 const stateClass =
-                  index < currentIdx ? "done" : index === currentIdx ? "current" : "upcoming";
+                  selectedBatch.status === "FAILED" && stepStatus === "PENDING_CHAIN"
+                    ? "current"
+                    : index < currentIdx
+                      ? "done"
+                      : index === currentIdx
+                        ? "current"
+                        : "upcoming";
                 return (
                   <div key={stepStatus} className={`pipeline-step ${stateClass}`}>
                     <span className="step-index">{index + 1}</span>
@@ -311,67 +458,80 @@ export function IssuerBatchesTab({
                 </div>
                 {selectedBatch.issuanceRef && (
                   <div>
-                    <span>MÃ THAM CHIẾU PHÁT HÀNH (OFF-CHAIN)</span>
+                    <span>MÃ THAM CHIẾU PHÁT HÀNH / TX</span>
                     <code>{shortHash(selectedBatch.issuanceRef, 14, 10)}</code>
                   </div>
                 )}
               </div>
             )}
 
-            {selectedBatch.status === "DRAFT" && (
-              <form className="add-entry-bar" onSubmit={(event) => void handleAddEntry(event)}>
-                <label className="form-field">
-                  <span>Học viên</span>
-                  <select
-                    value={entryLearnerId || orgLearners[0]?.id || ""}
-                    onChange={(event) => setEntryLearnerId(event.target.value)}
+            {(selectedBatch.status === "DRAFT" || selectedBatch.status === "VALIDATED") && (
+              <>
+                <form className="add-entry-bar" onSubmit={(event) => void handleAddEntry(event)}>
+                  <label className="form-field">
+                    <span>Học viên</span>
+                    <select
+                      value={entryLearnerId || orgLearners[0]?.id || ""}
+                      onChange={(event) => setEntryLearnerId(event.target.value)}
+                      disabled={orgLearners.length === 0}
+                    >
+                      {orgLearners.length === 0 ? (
+                        <option value="">Chưa có học viên</option>
+                      ) : (
+                        orgLearners.map((learner) => (
+                          <option key={learner.id} value={learner.id}>
+                            {learner.subjectRef} — {learner.displayName}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+                  <label className="form-field">
+                    <span>Kết quả / Điểm &amp; Xếp loại</span>
+                    <input
+                      value={entryResult}
+                      onChange={(event) => setEntryResult(event.target.value)}
+                      placeholder="Nhập điểm hoặc xếp loại..."
+                      required
+                    />
+                  </label>
+                  <label className="form-field">
+                    <span>Ngày cấp</span>
+                    <input
+                      type="date"
+                      value={entryIssuedDate}
+                      onChange={(event) => setEntryIssuedDate(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="form-field">
+                    <span>Hết hạn (tùy chọn)</span>
+                    <input
+                      type="date"
+                      value={entryExpiresDate}
+                      onChange={(event) => setEntryExpiresDate(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="btn-secondary"
                     disabled={orgLearners.length === 0}
                   >
-                    {orgLearners.length === 0 ? (
-                      <option value="">Chưa có học viên</option>
-                    ) : (
-                      orgLearners.map((learner) => (
-                        <option key={learner.id} value={learner.id}>
-                          {learner.subjectRef} — {learner.displayName}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </label>
-                <label className="form-field">
-                  <span>Kết quả / Điểm & Xếp loại</span>
-                  <input
-                    value={entryResult}
-                    onChange={(event) => setEntryResult(event.target.value)}
-                    placeholder="Nhập điểm hoặc xếp loại..."
-                    required
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Ngày cấp</span>
-                  <input
-                    type="date"
-                    value={entryIssuedDate}
-                    onChange={(event) => setEntryIssuedDate(event.target.value)}
-                    required
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Hết hạn (tùy chọn)</span>
-                  <input
-                    type="date"
-                    value={entryExpiresDate}
-                    onChange={(event) => setEntryExpiresDate(event.target.value)}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  className="btn-secondary"
-                  disabled={orgLearners.length === 0}
-                >
-                  + Thêm vào Lô
-                </button>
-              </form>
+                    + Thêm vào Lô
+                  </button>
+                </form>
+
+                <CsvImportBox
+                  eyebrow="NHẬP HÀNG LOẠT HỒ SƠ VÀO LÔ (CSV)"
+                  title={`Import hồ sơ cho lô ${selectedBatch.code}`}
+                  hint="Cột chuẩn: subjectRef,displayName,result,issuedAt,expiresAt (ISO UTC hoặc YYYY-MM-DD)."
+                  placeholder={
+                    "subjectRef,displayName,result,issuedAt,expiresAt\nHV-2026-001,Tran Van B,Xuất sắc,2026-12-01T00:00:00Z,"
+                  }
+                  submitLabel="Nhập hồ sơ CSV vào Lô"
+                  onImportCsv={handleImportEntriesCsv}
+                />
+              </>
             )}
 
             <div className="table-wrap">
@@ -387,12 +547,20 @@ export function IssuerBatchesTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {selectedBatchEntries.length === 0 ? (
+                  {isLoadingBatchEntries ? (
+                    <tr>
+                      <td colSpan={6}>
+                        <div className="empty-state-cell">
+                          <strong>Đang tải danh sách hồ sơ trong lô...</strong>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : selectedBatchEntries.length === 0 ? (
                     <tr>
                       <td colSpan={6}>
                         <div className="empty-state-cell">
                           <strong>Lô này chưa có hồ sơ học viên nào.</strong>
-                          <span>Hãy thêm học viên vào lô ở biểu mẫu phía trên.</span>
+                          <span>Hãy thêm học viên hoặc import CSV ở biểu mẫu phía trên.</span>
                         </div>
                       </td>
                     </tr>
@@ -422,7 +590,7 @@ export function IssuerBatchesTab({
                             </div>
                           </td>
                           <td>
-                            <code>{entry.pdfFileName ?? "Chưa đính kèm (Off-chain)"}</code>
+                            <code>{entry.pdfFileName ?? "Chưa đính kèm"}</code>
                             <div className="cell-sub">
                               SHA-256: {entry.pdfSha256 ? shortHash(entry.pdfSha256, 8, 6) : "—"}
                             </div>
@@ -434,7 +602,8 @@ export function IssuerBatchesTab({
                             </div>
                           </td>
                           <td className="text-right">
-                            {selectedBatch.status === "DRAFT" && (
+                            {(selectedBatch.status === "DRAFT" ||
+                              selectedBatch.status === "VALIDATED") && (
                               <button
                                 type="button"
                                 className="btn-ghost"
@@ -455,7 +624,7 @@ export function IssuerBatchesTab({
                                   className="btn-secondary btn-xs"
                                   onClick={() => onOpenCredentialDetail(issuedCred.id)}
                                 >
-                                  Xem Phôi & QR
+                                  Xem Phôi &amp; QR
                                 </button>
                                 <button
                                   type="button"
@@ -489,7 +658,7 @@ export function IssuerBatchesTab({
                 className="btn-primary"
                 onClick={() => onSubTabChange("catalog")}
               >
-                Đi tới Khóa học & Học viên (UC-02) →
+                Đi tới Khóa học &amp; Học viên (UC-02) →
               </button>
             </div>
           </div>

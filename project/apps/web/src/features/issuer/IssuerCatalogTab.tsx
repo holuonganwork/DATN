@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from "react";
-import type { AppState, RunAction } from "../../domain";
-import { createCourse, createLearner } from "../../services";
+import { CsvImportBox } from "../../components/ui/CsvImportBox";
+import { PaginationBar } from "../../components/ui/PaginationBar";
+import type { AppState, PaginationMeta, RunAction } from "../../domain";
+import { createCourse, createLearner, importLearners } from "../../services";
 
 interface IssuerCatalogTabProps {
   selectedOrg: AppState["organizations"][number];
   orgCourses: AppState["courses"];
   orgLearners: AppState["learners"];
+  learnersPagination: PaginationMeta;
+  learnerSearch: string;
+  onLearnerSearchChange: (search: string) => void;
+  onLearnersPageChange: (page: number) => void;
+  onReloadWorkspace: () => Promise<void>;
   runAction: RunAction;
 }
 
@@ -13,6 +20,11 @@ export function IssuerCatalogTab({
   selectedOrg,
   orgCourses,
   orgLearners,
+  learnersPagination,
+  learnerSearch,
+  onLearnerSearchChange,
+  onLearnersPageChange,
+  onReloadWorkspace,
   runAction,
 }: IssuerCatalogTabProps) {
   const [courseCode, setCourseCode] = useState<string>("");
@@ -63,6 +75,12 @@ export function IssuerCatalogTab({
     setLearnerCode("");
     setLearnerName("");
     setLearnerCohort("");
+  }
+
+  async function handleImportLearnersCsv(csvText: string): Promise<string> {
+    const res = await importLearners({ csv: csvText });
+    await onReloadWorkspace();
+    return `Đã nhập ${res.importedCount} hồ sơ học viên từ CSV thành công.`;
   }
 
   return (
@@ -173,7 +191,16 @@ export function IssuerCatalogTab({
         <div className="panel-head">
           <div>
             <span className="eyebrow">HỒ SƠ NGƯỜI HỌC (UC-02)</span>
-            <h2>Danh sách Học viên ({orgLearners.length})</h2>
+            <h2>Danh sách Học viên ({learnersPagination.total})</h2>
+          </div>
+
+          <div className="filter-bar">
+            <input
+              value={learnerSearch}
+              onChange={(event) => onLearnerSearchChange(event.target.value)}
+              placeholder="Tìm mã hoặc tên học viên..."
+              aria-label="Tìm học viên"
+            />
           </div>
         </div>
 
@@ -211,6 +238,15 @@ export function IssuerCatalogTab({
           </button>
         </form>
 
+        <CsvImportBox
+          eyebrow="NHẬP HÀNG LOẠT HỌC VIÊN (CSV)"
+          title="Import danh sách Học viên từ CSV"
+          hint="Cột chuẩn: subjectRef,displayName,cohort,contactRef (tối đa 2.000 dòng / 5 MB)."
+          placeholder={"subjectRef,displayName,cohort\nHV-2026-001,Tran Van B,K67-CNTT"}
+          submitLabel="Nhập danh sách Học viên CSV"
+          onImportCsv={handleImportLearnersCsv}
+        />
+
         <table className="data-table">
           <thead>
             <tr>
@@ -243,6 +279,12 @@ export function IssuerCatalogTab({
             )}
           </tbody>
         </table>
+
+        <PaginationBar
+          pagination={learnersPagination}
+          itemLabel="học viên"
+          onPageChange={onLearnersPageChange}
+        />
       </div>
     </div>
   );

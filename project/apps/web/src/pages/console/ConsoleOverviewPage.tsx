@@ -2,17 +2,24 @@ import {
   batchStatusLabels,
   canAccessConsolePage,
   credentialStatusLabels,
+  issuanceModeLabels,
   roleLabels,
+  type AppPaginationState,
   type AppState,
   type ConsolePage,
   type Credential,
+  type IssuanceMode,
+  type IssuerWallet,
   type UserRole,
 } from "../../domain";
 import { shortHash } from "../../services";
 
 interface ConsoleOverviewViewProps {
   role: UserRole;
+  issuanceMode: IssuanceMode;
   selectedOrg: AppState["organizations"][number];
+  authorizedWallet: IssuerWallet | null;
+  pagination: AppPaginationState;
   orgCourses: AppState["courses"];
   orgLearners: AppState["learners"];
   orgBatches: AppState["batches"];
@@ -25,7 +32,10 @@ interface ConsoleOverviewViewProps {
 
 export function ConsoleOverviewView({
   role,
+  issuanceMode,
   selectedOrg,
+  authorizedWallet,
+  pagination,
   orgCourses,
   orgLearners,
   orgBatches,
@@ -93,32 +103,39 @@ export function ConsoleOverviewView({
       <section className="kpi-grid-4">
         <article className="kpi-card">
           <span className="kpi-label">LÔ PHÁT HÀNH CỦA ĐƠN VỊ</span>
-          <strong className="kpi-value">{orgBatches.length}</strong>
+          <strong className="kpi-value">{pagination.batches.total}</strong>
           <span className="kpi-foot">
-            {orgBatches.filter((b) => b.status === "CONFIRMED").length} lô đã xác nhận phát hành
+            {orgBatches.filter((b) => b.status === "CONFIRMED").length} lô đã xác nhận trên trang
+            này
           </span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">CHỨNG CHỈ ĐÃ CẤP</span>
-          <strong className="kpi-value">{orgCredentials.length}</strong>
+          <strong className="kpi-value">{pagination.credentials.total}</strong>
           <span className="kpi-foot">
             {orgCredentials.filter((c) => c.status === "ISSUED").length} chứng chỉ đang hiệu lực
+            (trang hiện tại)
           </span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">KHÓA HỌC & HỌC VIÊN</span>
           <strong className="kpi-value">
-            {orgCourses.length} / {orgLearners.length}
+            {pagination.courses.total || orgCourses.length} /{" "}
+            {pagination.learners.total || orgLearners.length}
           </strong>
           <span className="kpi-foot">
-            {orgCourses.length} chương trình · {orgLearners.length} hồ sơ học viên
+            {pagination.courses.total || orgCourses.length} chương trình ·{" "}
+            {pagination.learners.total || orgLearners.length} hồ sơ học viên
           </span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">CHẾ ĐỘ PHÁT HÀNH</span>
-          <strong className="kpi-value">Off-chain</strong>
+          <strong className="kpi-value">{issuanceModeLabels[issuanceMode]}</strong>
           <span className="kpi-foot">
-            Vai trò: {roleLabels[role]} · Ví EVM: giai đoạn on-chain
+            Vai trò: {roleLabels[role]} ·{" "}
+            {authorizedWallet
+              ? `Ví ủy quyền: ${shortHash(authorizedWallet.address, 6, 4)}`
+              : "Chưa gán ví EVM"}
           </span>
         </article>
       </section>
