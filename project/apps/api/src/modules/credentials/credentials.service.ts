@@ -1,20 +1,24 @@
 import { randomBytes } from "node:crypto";
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   Batch,
   BatchEntry,
   BatchStatus,
+  BlockchainOperation,
+  BlockchainTxStatus,
   Course,
   Credential,
   CredentialStatus,
   EntryValidationStatus,
+  IssuerWalletStatus,
   Learner,
   OrganizationStatus,
   Prisma,
   Role,
 } from "@prisma/client";
 import { ulid } from "ulid";
+import { BlockchainGateway, encodeRevokeCredentialCalldata } from "@certchain/blockchain";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope } from "../../common/auth/org-scope";
 import { CLOCK_PORT, Clock } from "../../common/clock";
@@ -23,6 +27,7 @@ import { ERROR_CODES } from "../../common/errors/error-codes";
 import { IdempotencyService } from "../../common/idempotency/idempotency.service";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
+import { parseStrictIsoDate } from "../../common/validators/strict-iso-date.validator";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -39,6 +44,7 @@ import {
   normalizeText,
   toRfc3339UtcSeconds,
 } from "@certchain/credential-core";
+import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
 import { ISSUANCE_PORT, IssuancePort } from "../issuance/issuance.port";
 import { ReissueCredentialDto } from "./dto/reissue-credential.dto";
 import { RevokeCredentialDto } from "./dto/revoke-credential.dto";
@@ -132,6 +138,7 @@ export class CredentialsService {
     private readonly idempotencyService: IdempotencyService,
     @Inject(ISSUANCE_PORT) private readonly issuancePort: IssuancePort,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
+    @Optional() @Inject(BLOCKCHAIN_GATEWAY) private readonly blockchainGateway?: BlockchainGateway,
   ) {}
 
   async findAll(
@@ -350,6 +357,173 @@ export class CredentialsService {
     });
   }
 
+  async revokeIntent(
+    actor: AuthenticatedUser,
+    credentialId: string,
+    dto: RevokeCredentialDto,
+    idempotencyKey: string | undefined,
+    correlationId: string,
+  ) {
+    const reason = normalizeText(dto.reason);
+    const sourceHeader = await this.prisma.credential.findUnique({
+      where: { id: credentialId },
+      select: { id: true, organizationId: true },
+    });
+    if (!sourceHeader) {
+      throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, "Không tìm thấy chứng chỉ");
+    }
+    assertOrgScope(actor, sourceHeader.organizationId);
+
+    const issuanceMode = this.config.get("ISSUANCE_MODE", { infer: true });
+
+    return this.idempotencyService.executeInTransaction({
+      organizationId: sourceHeader.organizationId,
+      scope: `credential:revoke-intent:${credentialId}`,
+      idempotencyKey,
+      requestBody: { credentialId, reason },
+      statusCode: HttpStatus.ACCEPTED,
+      authorize: () => {
+        assertOrgScope(actor, sourceHeader.organizationId);
+      },
+      run: async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "credentials" WHERE "id" = ${credentialId} FOR UPDATE`;
+        const cred = await tx.credential.findUnique({
+          where: { id: credentialId },
+          include: {
+            ...CREDENTIAL_INCLUDE,
+            organization: true,
+          },
+        });
+        if (!cred) {
+          throw new AppError(
+            HttpStatus.NOT_FOUND,
+            ERROR_CODES.NOT_FOUND,
+            "Không tìm thấy chứng chỉ",
+          );
+        }
+        assertOrgScope(actor, cred.organizationId);
+        if (cred.organization.status !== OrganizationStatus.ACTIVE) {
+          throw new AppError(
+            HttpStatus.FORBIDDEN,
+            ERROR_CODES.ORGANIZATION_NOT_ACTIVE,
+            "Tổ chức phát hành không ở trạng thái ACTIVE",
+          );
+        }
+        if (cred.batch.status !== BatchStatus.CONFIRMED) {
+          throw new AppError(
+            HttpStatus.CONFLICT,
+            ERROR_CODES.INVALID_STATE_TRANSITION,
+            "Chỉ thu hồi được chứng chỉ thuộc lô đã CONFIRMED",
+          );
+        }
+        if (cred.status !== CredentialStatus.ISSUED) {
+          throw new AppError(
+            HttpStatus.CONFLICT,
+            ERROR_CODES.INVALID_STATE_TRANSITION,
+            `Chứng chỉ đang ở trạng thái ${cred.status}, không thể tạo lệnh thu hồi`,
+          );
+        }
+
+        const wallet = await tx.issuerWallet.findFirst({
+          where: {
+            organizationId: cred.organizationId,
+            chainId: cred.batch.anchorChainId,
+            status: IssuerWalletStatus.AUTHORIZED,
+          },
+        });
+        if (!wallet) {
+          throw new AppError(
+            HttpStatus.FORBIDDEN,
+            ERROR_CODES.WALLET_NOT_AUTHORIZED,
+            "Tổ chức chưa có ví EVM được ủy quyền cho mạng hiện tại",
+          );
+        }
+
+        if (issuanceMode !== "offchain" && this.blockchainGateway) {
+          let onChainAuthorized = false;
+          try {
+            onChainAuthorized = await this.blockchainGateway.isAuthorizedWallet(
+              cred.batch.anchorChainId,
+              cred.batch.anchorRegistryAddress,
+              cred.organizationId,
+              wallet.address,
+            );
+          } catch {
+            throw new AppError(
+              HttpStatus.SERVICE_UNAVAILABLE,
+              ERROR_CODES.VERIFICATION_INDETERMINATE,
+              "Không thể kiểm tra ví ủy quyền trên hợp đồng thông minh",
+            );
+          }
+          if (!onChainAuthorized) {
+            throw new AppError(
+              HttpStatus.FORBIDDEN,
+              ERROR_CODES.WALLET_NOT_AUTHORIZED,
+              "Ví của tổ chức chưa được ủy quyền hoặc tổ chức chưa ACTIVE trên smart contract",
+            );
+          }
+        }
+
+        const proofPath = Array.isArray(cred.batchEntry.proofJson)
+          ? (cred.batchEntry.proofJson as string[])
+          : [];
+        const calldata = encodeRevokeCredentialCalldata(cred.batchId, cred.leaf, proofPath);
+        const cleanKey = (idempotencyKey ?? "").trim();
+
+        const btx = await tx.blockchainTransaction.create({
+          data: {
+            id: `btx_${ulid().toLowerCase()}`,
+            operation: BlockchainOperation.REVOKE_CREDENTIAL,
+            chainId: cred.batch.anchorChainId,
+            registryAddress: cred.batch.anchorRegistryAddress,
+            organizationId: cred.organizationId,
+            batchId: cred.batchId,
+            credentialId: cred.id,
+            walletAddress: wallet.address,
+            idempotencyKey: cleanKey,
+            calldata,
+            reason,
+            status: BlockchainTxStatus.AWAITING_SIGNATURE,
+            createdById: actor.userId,
+          },
+        });
+
+        await this.auditService.record(tx, {
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          actorName: actor.displayName,
+          organizationId: cred.organizationId,
+          action: "CREDENTIAL_REVOKE_INTENT_CREATED",
+          aggregateType: "CREDENTIAL",
+          aggregateId: cred.id,
+          correlationId,
+          detail: `Tạo lệnh ký thu hồi chứng chỉ ${cred.code}`,
+          metadata: {
+            transactionId: btx.id,
+            batchId: cred.batchId,
+            walletAddress: wallet.address,
+            chainId: cred.batch.anchorChainId,
+          },
+        });
+
+        return {
+          transactionId: btx.id,
+          credentialId: cred.id,
+          batchId: cred.batchId,
+          chainId: cred.batch.anchorChainId,
+          registryAddress: cred.batch.anchorRegistryAddress,
+          issuerId: cred.organizationId,
+          walletAddress: wallet.address,
+          leaf: cred.leaf,
+          proof: proofPath,
+          calldata,
+          idempotencyKey: cleanKey,
+          status: btx.status,
+        };
+      },
+    });
+  }
+
   async reissue(
     actor: AuthenticatedUser,
     credentialId: string,
@@ -432,7 +606,7 @@ export class CredentialsService {
         }
 
         const issuedAtDate = this.clock.now();
-        const expiresAtDate = dto.expiresAt ? new Date(dto.expiresAt) : null;
+        const expiresAtDate = dto.expiresAt ? parseStrictIsoDate(dto.expiresAt) : null;
         if (expiresAtDate && expiresAtDate.getTime() <= issuedAtDate.getTime()) {
           throw new AppError(
             HttpStatus.BAD_REQUEST,

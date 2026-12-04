@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsOptionalNonNull } from "../../../common/validators/optional-non-null.validator";
 
 export class CreateLearnerDto {
   @ApiProperty({ example: "HV-2026-001" })
@@ -27,7 +28,7 @@ export class CreateLearnerDto {
   contactRef?: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsString()
   organizationId?: string;
 }

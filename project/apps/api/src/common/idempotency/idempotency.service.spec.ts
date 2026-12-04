@@ -38,10 +38,12 @@ describe("IdempotencyService (unit)", () => {
     expect(findUnique).not.toHaveBeenCalled();
   });
 
-  it("partitions idempotency scope by organizationId", async () => {
+  it("partitions idempotency scope by organizationId and acquires advisory lock", async () => {
     const findUnique = jest.fn().mockResolvedValue(null);
     const create = jest.fn().mockResolvedValue(undefined);
+    const executeRaw = jest.fn().mockResolvedValue(1);
     const tx = {
+      $executeRaw: executeRaw,
       idempotencyRecord: { findUnique, create },
     };
     const prisma = {
@@ -59,6 +61,7 @@ describe("IdempotencyService (unit)", () => {
       run: async () => ({ ok: true }),
     });
 
+    expect(executeRaw).toHaveBeenCalledTimes(1);
     expect(findUnique).toHaveBeenCalledWith({
       where: {
         scope_key: {

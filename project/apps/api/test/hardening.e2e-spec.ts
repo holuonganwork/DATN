@@ -47,6 +47,7 @@ describe("Backend Hardening Regressions (T-037 E2E)", () => {
 
   const orgAId = "org_hardening_a";
   const orgBId = "org_hardening_b";
+  let adminToken = "";
   let opAToken = "";
   let apprAToken = "";
   let opBToken = "";
@@ -57,7 +58,7 @@ describe("Backend Hardening Regressions (T-037 E2E)", () => {
   const truncateAllTables = async (): Promise<void> => {
     assertSafeTestDatabaseUrl(process.env.DATABASE_URL);
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "audit_logs", "idempotency_records", "credentials", "batch_entries", "batches", "learners", "courses", "users", "organizations" CASCADE',
+      'TRUNCATE TABLE "audit_logs", "idempotency_records", "chain_events", "blockchain_transactions", "issuer_wallets", "credentials", "batch_entries", "batches", "learners", "courses", "users", "organizations" CASCADE',
     );
   };
 
@@ -104,6 +105,15 @@ describe("Backend Hardening Regressions (T-037 E2E)", () => {
     await prisma.user.createMany({
       data: [
         {
+          id: "usr_harden_admin",
+          organizationId: null,
+          email: "admin@hardening.local",
+          passwordHash: passHash,
+          displayName: "Admin Harden",
+          role: Role.SYSTEM_ADMIN,
+          status: UserStatus.ACTIVE,
+        },
+        {
           id: "usr_harden_op_a",
           organizationId: orgAId,
           email: "op-a@hardening.local",
@@ -133,6 +143,7 @@ describe("Backend Hardening Regressions (T-037 E2E)", () => {
       ],
     });
 
+    adminToken = await login("admin@hardening.local", makePass("User"));
     opAToken = await login("op-a@hardening.local", makePass("User"));
     apprAToken = await login("appr-a@hardening.local", makePass("User"));
     opBToken = await login("op-b@hardening.local", makePass("User"));
@@ -498,4 +509,190 @@ describe("Backend Hardening Regressions (T-037 E2E)", () => {
       .expect(200);
     expect((verifySampleRes.body as Envelope<{ result: string }>).data.result).toBe("VALID");
   }, 60000);
+
+  it("8. Prevents concurrent SUSPENDED->ACTIVE vs REVOKED race from resurrecting a revoked issuer (T-040)", async () => {
+    const createIssuer = await request(app.getHttpServer())
+      .post("/v1/issuers")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        code: `RACE-${ulid().slice(-6).toUpperCase()}`,
+        legalName: "Đơn vị Kiểm thử Race Condition",
+        displayName: "Race Test Org",
+      })
+      .expect(201);
+    const raceOrgId = (createIssuer.body as Envelope<{ id: string }>).data.id;
+
+    await request(app.getHttpServer())
+      .patch(`/v1/issuers/${raceOrgId}/status`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: OrganizationStatus.SUSPENDED })
+      .expect(200);
+
+    const [activeRes, revokeRes] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/v1/issuers/${raceOrgId}/status`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ status: OrganizationStatus.ACTIVE }),
+      request(app.getHttpServer())
+        .patch(`/v1/issuers/${raceOrgId}/status`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ status: OrganizationStatus.REVOKED }),
+    ]);
+
+    expect([200, 409]).toContain(activeRes.status);
+    expect([200, 409]).toContain(revokeRes.status);
+    if (revokeRes.status === 409) {
+      // If ACTIVE won the lock first, a follow-up REVOKED still succeeds, and never vice versa.
+      await request(app.getHttpServer())
+        .patch(`/v1/issuers/${raceOrgId}/status`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ status: OrganizationStatus.REVOKED })
+        .expect(200);
+    }
+
+    const fetched = await request(app.getHttpServer())
+      .get(`/v1/issuers/${raceOrgId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .expect(200);
+    expect((fetched.body as Envelope<{ status: string }>).data.status).toBe(
+      OrganizationStatus.REVOKED,
+    );
+
+    const resurrect = await request(app.getHttpServer())
+      .patch(`/v1/issuers/${raceOrgId}/status`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: OrganizationStatus.ACTIVE })
+      .expect(409);
+    expect((resurrect.body as ErrorEnvelope).error.code).toBe("INVALID_STATE_TRANSITION");
+  });
+
+  it("9. Rejects impossible calendar dates and null values on non-nullable optional fields (T-040)", async () => {
+    const batchRes = await request(app.getHttpServer())
+      .post("/v1/batches")
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ courseId: courseAId, title: "Lô kiểm thử validation T-040" })
+      .expect(201);
+    const batchId = (batchRes.body as Envelope<BatchView>).data.id;
+
+    const badDateEntry = await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/entries`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({
+        learnerId: learner1Id,
+        result: "Giỏi",
+        issuedAt: "2026-02-31T00:00:00Z",
+      })
+      .expect(400);
+    expect((badDateEntry.body as ErrorEnvelope).error.code).toBe("VALIDATION_ERROR");
+
+    const okEntryRes = await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/entries`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({
+        learnerId: learner1Id,
+        result: "Giỏi",
+        issuedAt: "2026-11-20T00:00:00Z",
+      })
+      .expect(201);
+    const entryId = (okEntryRes.body as Envelope<BatchView>).data.entries?.[0]?.id as string;
+
+    await request(app.getHttpServer())
+      .patch(`/v1/batches/${batchId}/entries/${entryId}`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ expiresAt: "2026-04-31T00:00:00Z" })
+      .expect(400);
+
+    const nullEntryResult = await request(app.getHttpServer())
+      .patch(`/v1/batches/${batchId}/entries/${entryId}`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ result: null })
+      .expect(400);
+    expect((nullEntryResult.body as ErrorEnvelope).error.code).toBe("VALIDATION_ERROR");
+
+    const nullCourseName = await request(app.getHttpServer())
+      .patch(`/v1/courses/${courseAId}`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ name: null })
+      .expect(400);
+    expect((nullCourseName.body as ErrorEnvelope).error.code).toBe("VALIDATION_ERROR");
+
+    const nullLearnerName = await request(app.getHttpServer())
+      .patch(`/v1/learners/${learner1Id}`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ displayName: null })
+      .expect(400);
+    expect((nullLearnerName.body as ErrorEnvelope).error.code).toBe("VALIDATION_ERROR");
+
+    const clearCourseDesc = await request(app.getHttpServer())
+      .patch(`/v1/courses/${courseAId}`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ description: null })
+      .expect(200);
+    expect(
+      (clearCourseDesc.body as Envelope<{ description: string | null }>).data.description,
+    ).toBeNull();
+  });
+
+  it("10. Serializes concurrent requests sharing the same Idempotency-Key and body (T-040)", async () => {
+    const batchRes = await request(app.getHttpServer())
+      .post("/v1/batches")
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({ courseId: courseAId, title: "Lô kiểm thử idempotency đồng thời" })
+      .expect(201);
+    const batchId = (batchRes.body as Envelope<BatchView>).data.id;
+
+    const entryRes = await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/entries`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .send({
+        learnerId: learner1Id,
+        result: "Đạt",
+        issuedAt: "2026-11-20T00:00:00Z",
+      })
+      .expect(201);
+    const credentialId = (entryRes.body as Envelope<BatchView>).data.entries?.[0]
+      ?.credentialId as string;
+
+    await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/validate`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/approve`)
+      .set("Authorization", `Bearer ${apprAToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/freeze`)
+      .set("Authorization", `Bearer ${apprAToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/v1/batches/${batchId}/publish`)
+      .set("Authorization", `Bearer ${opAToken}`)
+      .set("Idempotency-Key", `idem_pub_${ulid()}`)
+      .expect(200);
+
+    const sharedKey = `idem_conc_rev_${ulid()}`;
+    const [rev1, rev2] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/v1/credentials/${credentialId}/revoke`)
+        .set("Authorization", `Bearer ${opAToken}`)
+        .set("Idempotency-Key", sharedKey)
+        .send({ reason: "Thu hồi đồng thời cùng key" }),
+      request(app.getHttpServer())
+        .post(`/v1/credentials/${credentialId}/revoke`)
+        .set("Authorization", `Bearer ${opAToken}`)
+        .set("Idempotency-Key", sharedKey)
+        .send({ reason: "Thu hồi đồng thời cùng key" }),
+    ]);
+
+    expect(rev1.status).toBe(200);
+    expect(rev2.status).toBe(200);
+    expect((rev1.body as Envelope<{ status: string }>).data.status).toBe("REVOKED");
+    expect((rev2.body as Envelope<{ status: string }>).data.status).toBe("REVOKED");
+
+    const auditCount = await prisma.auditLog.count({
+      where: { aggregateId: credentialId, action: "CREDENTIAL_REVOKED" },
+    });
+    expect(auditCount).toBe(1);
+  });
 });

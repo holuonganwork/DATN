@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "id": "T-040",
+  "title": "Vá 5 lỗi Backend từ báo cáo audit T-038",
+  "status": "done",
+  "priority": "high",
+  "objective": "Khắc phục dứt điểm 5 lỗi Backend (#1 race trạng thái tổ chức, #8 ngày lịch vô lý, #9 idempotency đồng thời, #10 null trên field optional non-null, #11 JWT_EXPIRES_IN thiếu đơn vị) kèm unit & E2E regression tests trước khi triển khai T-005.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/evidence/task-reports/T-038-20261203191348-f22b0b59.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/apps/api/",
+      "worklog041226.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-040-backend-audit-fixes.md",
+      "harness/tasks/ready/T-040-backend-audit-fixes.json",
+      "harness/tasks/done/T-040-backend-audit-fixes.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-037",
+    "T-038"
+  ],
+  "preconditions": [
+    "Container PostgreSQL certchain-postgres đang chạy trên cổng 5433.",
+    "5 quyết định GRILL (G1-G5) đã được chốt trong harness/tasks/inbox/T-040-backend-audit-fixes.md."
+  ],
+  "implementation_notes": [
+    "Dùng SELECT ... FOR UPDATE + updateMany có điều kiện cho organizations.updateStatus.",
+    "Dùng pg_advisory_xact_lock trong IdempotencyService.executeInTransaction để tuần tự hóa đồng thời cùng scope + key."
+  ],
+  "checklist": [
+    "Khóa dòng và cập nhật có điều kiện trong OrganizationsService.updateStatus.",
+    "Thêm validator @IsStrictIsoDateString và áp dụng cho DTO ngày cấp/hết hạn.",
+    "Tuần tự hóa đồng thời trong IdempotencyService bằng pg_advisory_xact_lock.",
+    "Thêm @IsOptionalNonNull và áp dụng cho các field tùy chọn không cho phép null.",
+    "Siết đơn vị [smhd] bắt buộc cho JWT_EXPIRES_IN trong env.schema.ts và parseExpiresInMs().",
+    "Bổ sung unit & E2E tests chứng minh 5 lỗi đã được khắc phục."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Chạy song song chuyển trạng thái tổ chức SUSPENDED->ACTIVE và REVOKED không bao giờ hồi sinh tổ chức đã REVOKED.",
+      "verification": "E2E regression test trong hardening.e2e-spec.ts."
+    },
+    {
+      "id": "AC-2",
+      "description": "Ngày lịch vô lý (2026-02-31) và null gửi vào field optional không-nullable bị chặn với HTTP 400 VALIDATION_ERROR; hai request trùng Idempotency-Key đồng thời trả kết quả nhất quán.",
+      "verification": "E2E regression test trong hardening.e2e-spec.ts."
+    },
+    {
+      "id": "AC-3",
+      "description": "JWT_EXPIRES_IN không kèm đơn vị bị từ chối ở env.schema và thời lượng cookie khớp token thật của JwtService.",
+      "verification": "Unit tests trong auth-cookie.spec.ts và env.schema.spec.ts."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "api-unit-regression",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 240000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "5 bản vá Backend và test hồi quy trong project/apps/api/",
+    "Báo cáo và bằng chứng harness cho T-040"
+  ],
+  "out_of_scope": [
+    "Sửa giao diện Web (thuộc T-006).",
+    "Tích hợp EVM BlockchainGateway và CSV/JSON import (thuộc T-005)."
+  ],
+  "risks": [
+    "pg_advisory_xact_lock giữ khóa đến hết transaction, nhưng đã phạm vi hóa theo hash 64-bit của (orgScope, key) nên chỉ chặn đúng 2 request trùng khóa."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-040-backend-audit-fixes.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-04T14:04:45.531Z"
+}

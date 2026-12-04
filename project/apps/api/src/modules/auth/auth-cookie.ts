@@ -11,15 +11,15 @@ const UNIT_MULTIPLIERS_MS: Record<string, number> = {
   d: 24 * 60 * 60 * 1000,
 };
 
-/** Parses JWT expiration strings like "8h" or "120" into milliseconds for cookie maxAge. */
+/** Parses JWT expiration strings like "8h" or "120s" into milliseconds for cookie maxAge. */
 export const parseExpiresInMs = (expiresIn: string): number => {
   const normalized = expiresIn.trim().toLowerCase();
-  const match = /^(\d+)([smhd])?$/.exec(normalized);
+  const match = /^([1-9]\d*)([smhd])$/.exec(normalized);
   if (!match) {
     return DEFAULT_AUTH_COOKIE_MAX_AGE_MS;
   }
   const amount = Number(match[1]);
-  const unit = match[2] ?? "s";
+  const unit = match[2];
   const multiplier = UNIT_MULTIPLIERS_MS[unit] ?? 1000;
   return amount > 0 ? amount * multiplier : DEFAULT_AUTH_COOKIE_MAX_AGE_MS;
 };

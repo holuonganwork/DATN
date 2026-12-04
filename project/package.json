@@ -1,5 +1,5 @@
 {
   "name": "certificate-project",
   "private": true,
-  "workspaces": ["packages/credential-core", "apps/api"]
+  "workspaces": ["packages/credential-core", "packages/blockchain", "apps/api"]
 }

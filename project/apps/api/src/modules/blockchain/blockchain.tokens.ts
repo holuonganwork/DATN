@@ -1,0 +1,1 @@
+export const BLOCKCHAIN_GATEWAY = Symbol("BLOCKCHAIN_GATEWAY");

@@ -12,6 +12,7 @@ import { validateEnv } from "./config/env.schema";
 import { AuditModule } from "./modules/audit/audit.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { BatchesModule } from "./modules/batches/batches.module";
+import { BlockchainModule } from "./modules/blockchain/blockchain.module";
 import { CoursesModule } from "./modules/courses/courses.module";
 import { CredentialsModule } from "./modules/credentials/credentials.module";
 import { HealthController } from "./modules/health/health.controller";
@@ -33,6 +34,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     PrismaModule,
     IdempotencyModule,
     IssuanceModule,
+    BlockchainModule,
     AuditModule,
     AuthModule,
     UsersModule,

@@ -59,8 +59,12 @@ export class IdempotencyService {
       return existing.responseJson as unknown as T;
     }
 
+    const lockKey = createHash("sha256").update(`${scopedScope}:${key}`).digest().readBigInt64BE(0);
+
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey})`;
+
         const inside = await tx.idempotencyRecord.findUnique({
           where: { scope_key: { scope: scopedScope, key } },
         });

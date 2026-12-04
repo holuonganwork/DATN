@@ -1,0 +1,27 @@
+{
+  "task_id": "T-040",
+  "run_id": "20261204135841-e3e7e143",
+  "status": "passed",
+  "fixes_implemented": [
+    "organizations_status_for_update_lock",
+    "strict_iso_calendar_date_validator",
+    "pg_advisory_xact_lock_idempotency",
+    "optional_non_null_dto_validator",
+    "jwt_expires_in_explicit_unit_parity"
+  ],
+  "unit_tests": {
+    "suites": 7,
+    "tests": 38,
+    "passed": true
+  },
+  "e2e_tests": {
+    "command": "npm.cmd run test:e2e",
+    "database": "certchain_test",
+    "regression_cases_added": [
+      "concurrent_issuer_status_revoked_vs_active",
+      "impossible_calendar_date_rejected_400",
+      "null_on_non_nullable_optional_patch_rejected_400",
+      "concurrent_same_idempotency_key_both_200_single_audit"
+    ]
+  }
+}

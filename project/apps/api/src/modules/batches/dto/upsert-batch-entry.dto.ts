@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsDateString, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsStrictIsoDateString } from "../../../common/validators/strict-iso-date.validator";
 
 export class UpsertBatchEntryDto {
   @ApiProperty({ example: "lrn_01..." })
@@ -14,11 +15,11 @@ export class UpsertBatchEntryDto {
   result!: string;
 
   @ApiProperty({ example: "2026-11-14T00:00:00Z" })
-  @IsDateString()
+  @IsStrictIsoDateString()
   issuedAt!: string;
 
   @ApiPropertyOptional({ example: "2028-11-14T00:00:00Z", nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsStrictIsoDateString()
   expiresAt?: string | null;
 }

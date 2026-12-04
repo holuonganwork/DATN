@@ -1,12 +1,14 @@
-import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BatchStatus, CredentialStatus } from "@prisma/client";
 import { z } from "zod";
+import { BlockchainGateway } from "@certchain/blockchain";
 import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
+import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
 import {
   computeLeafHash,
   computePayloadDigest,
@@ -82,6 +84,7 @@ export class VerificationService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppEnv, true>,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
+    @Optional() @Inject(BLOCKCHAIN_GATEWAY) private readonly blockchainGateway?: BlockchainGateway,
   ) {}
 
   async verifyByCode(code: string) {
@@ -454,13 +457,99 @@ export class VerificationService {
         : "Không giới hạn thời hạn",
     });
 
-    checks.push({
-      name: "on_chain_anchor",
-      key: "on_chain_anchor",
-      label: "Neo trên Blockchain",
-      status: "SKIPPED",
-      detail: "Chế độ off-chain: chưa kết nối EVM RPC",
-    });
+    const issuanceMode = this.config.get("ISSUANCE_MODE", { infer: true }) ?? "offchain";
+    let chainUnavailable = false;
+    let onChainChecked = false;
+    let onChainOk = true;
+    let onChainRevoked = false;
+
+    if (issuanceMode !== "offchain" && this.blockchainGateway && anchorTrusted) {
+      onChainChecked = true;
+      try {
+        const [onChainBatch, onChainRevocation] = await Promise.all([
+          this.blockchainGateway.getOnChainBatch(
+            pkg.anchor.chainId,
+            pkg.anchor.registryAddress,
+            pkg.anchor.batchId,
+          ),
+          this.blockchainGateway.isLeafRevoked(
+            pkg.anchor.chainId,
+            pkg.anchor.registryAddress,
+            pkg.anchor.batchId,
+            pkg.proof.leaf,
+          ),
+        ]);
+
+        if (!onChainBatch.exists) {
+          onChainOk = false;
+          checks.push({
+            name: "on_chain_anchor",
+            key: "on_chain_anchor",
+            label: "Neo trên Blockchain",
+            status: "FAIL",
+            detail: "Chưa tìm thấy lô chứng chỉ trên hợp đồng thông minh",
+          });
+        } else if (
+          onChainBatch.issuerId !== pkg.anchor.issuerId ||
+          normalizeAddress(onChainBatch.merkleRoot) !== normalizeAddress(pkg.proof.root)
+        ) {
+          onChainOk = false;
+          checks.push({
+            name: "on_chain_anchor",
+            key: "on_chain_anchor",
+            label: "Neo trên Blockchain",
+            status: "FAIL",
+            detail: "Merkle root hoặc issuerId trên hợp đồng thông minh không khớp gói chứng chỉ",
+          });
+        } else {
+          checks.push({
+            name: "on_chain_anchor",
+            key: "on_chain_anchor",
+            label: "Neo trên Blockchain",
+            status: "PASS",
+            detail: `Merkle root khớp bản ghi trên hợp đồng thông minh (${this.blockchainGateway.mode})`,
+          });
+        }
+
+        if (onChainRevocation.revoked) {
+          onChainRevoked = true;
+          const revCheck = checks.find((c) => c.key === "revocation");
+          if (revCheck) {
+            revCheck.status = "FAIL";
+            revCheck.detail = "Chứng chỉ đã bị thu hồi trên hợp đồng thông minh";
+          }
+        }
+      } catch (error) {
+        chainUnavailable = true;
+        this.logger.error(
+          "On-chain RPC verification failed",
+          error instanceof Error ? error.stack : "",
+        );
+        checks.push({
+          name: "on_chain_anchor",
+          key: "on_chain_anchor",
+          label: "Neo trên Blockchain",
+          status: "UNAVAILABLE",
+          detail: "Không thể truy vấn trạng thái hợp đồng thông minh qua EVM RPC",
+        });
+      }
+    } else if (issuanceMode !== "offchain" && !anchorTrusted) {
+      checks.push({
+        name: "on_chain_anchor",
+        key: "on_chain_anchor",
+        label: "Neo trên Blockchain",
+        status: "SKIPPED",
+        detail: "Bỏ qua truy vấn RPC vì cấu hình anchor không tin cậy",
+      });
+    } else {
+      checks.push({
+        name: "on_chain_anchor",
+        key: "on_chain_anchor",
+        label: "Neo trên Blockchain",
+        status: "SKIPPED",
+        detail: "Chế độ off-chain: chưa kết nối EVM RPC",
+      });
+    }
 
     checks.push({
       name: "pdf_sha256",
@@ -472,9 +561,13 @@ export class VerificationService {
 
     const result = this.computeOverallResult({
       dbUnavailable,
+      chainUnavailable,
       anchorTrusted,
       leafMatched,
       merkleValid,
+      onChainChecked,
+      onChainOk,
+      onChainRevoked,
       batchNotFound,
       issuerRecordOk,
       credentialMismatch,
@@ -496,9 +589,13 @@ export class VerificationService {
 
   private computeOverallResult(input: {
     dbUnavailable: boolean;
+    chainUnavailable: boolean;
     anchorTrusted: boolean;
     leafMatched: boolean;
     merkleValid: boolean;
+    onChainChecked: boolean;
+    onChainOk: boolean;
+    onChainRevoked: boolean;
     batchNotFound: boolean;
     issuerRecordOk: boolean;
     credentialMismatch: boolean;
@@ -506,10 +603,13 @@ export class VerificationService {
     revocationOk: boolean;
     expired: boolean;
   }): VerifyResult {
-    if (input.dbUnavailable) {
+    if (input.dbUnavailable || input.chainUnavailable) {
       return "INDETERMINATE";
     }
     if (!input.anchorTrusted || !input.leafMatched || !input.merkleValid) {
+      return "INVALID";
+    }
+    if (input.onChainChecked && !input.onChainOk) {
       return "INVALID";
     }
     if (!input.issuerRecordOk) {
@@ -518,7 +618,7 @@ export class VerificationService {
     if (input.credentialMismatch) {
       return "INVALID";
     }
-    if (input.credentialStatus === CredentialStatus.REVOKED) {
+    if (input.onChainRevoked || input.credentialStatus === CredentialStatus.REVOKED) {
       return "REVOKED";
     }
     if (input.credentialStatus === CredentialStatus.SUPERSEDED) {

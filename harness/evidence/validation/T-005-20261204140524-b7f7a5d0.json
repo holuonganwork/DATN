@@ -1,0 +1,33 @@
+{
+  "task_id": "T-005",
+  "run_id": "20261204140524-b7f7a5d0",
+  "status": "passed",
+  "packages_added": [
+    "@certchain/blockchain"
+  ],
+  "migration": "20261204140000_add_blockchain_tables",
+  "unit_tests": {
+    "suites": 9,
+    "tests": 45,
+    "passed": true
+  },
+  "e2e_tests": {
+    "suites": 3,
+    "tests": 20,
+    "passed": true,
+    "database": "certchain_test",
+    "suite_files": [
+      "test/app.e2e-spec.ts",
+      "test/hardening.e2e-spec.ts",
+      "test/onchain-issuance.e2e-spec.ts"
+    ]
+  },
+  "anvil_live_e2e": {
+    "script": "scripts/verify-evm-anvil.mjs",
+    "passed": true,
+    "chainId": 31337,
+    "registryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "publishTx": "0x8b06570de65263bbfab942b75c9ed4aabce48dad42b219ab1d87e2ce0c33f26c",
+    "revokeTx": "0x22a4e95346a86c1e99247651adceb5ea9156c03f04f75864e3570da8ce71a1e5"
+  }
+}

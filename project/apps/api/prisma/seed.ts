@@ -1,4 +1,11 @@
-import { CourseStatus, OrganizationStatus, PrismaClient, Role, UserStatus } from "@prisma/client";
+import {
+  CourseStatus,
+  IssuerWalletStatus,
+  OrganizationStatus,
+  PrismaClient,
+  Role,
+  UserStatus,
+} from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 
 const DEFAULT_DB_URL = "postgresql://certuser:certdb@localhost:5433/certchain_dev?schema=public";
@@ -166,8 +173,33 @@ async function main(): Promise<void> {
     });
   }
 
+  const demoChainId = Number(process.env.ANCHOR_CHAIN_ID || 31337);
+  const demoWalletAddress = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
+  await prisma.issuerWallet.upsert({
+    where: {
+      chainId_address: {
+        chainId: demoChainId,
+        address: demoWalletAddress,
+      },
+    },
+    update: {
+      organizationId: org.id,
+      status: IssuerWalletStatus.AUTHORIZED,
+      revokedAt: null,
+      revocationReason: null,
+    },
+    create: {
+      id: "wal_seed_bkhn_001",
+      organizationId: org.id,
+      chainId: demoChainId,
+      address: demoWalletAddress,
+      status: IssuerWalletStatus.AUTHORIZED,
+      authorizedById: admin.id,
+    },
+  });
+
   process.stdout.write(
-    `Seeded demo organization ${org.code}, 3 staff users, 1 course, 3 learners.\n`,
+    `Seeded demo organization ${org.code}, wallet ${demoWalletAddress}, 3 staff users, 1 course, 3 learners.\n`,
   );
 }
 

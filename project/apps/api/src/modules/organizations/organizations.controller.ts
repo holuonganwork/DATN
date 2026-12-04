@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
@@ -7,6 +17,7 @@ import { Public } from "../../common/auth/public.decorator";
 import { Roles } from "../../common/auth/roles.decorator";
 import { CorrelationId } from "../../common/correlation-id.decorator";
 import { PaginationQueryDto } from "../../common/pagination.dto";
+import { AuthorizeWalletDto } from "./dto/authorize-wallet.dto";
 import { CreateIssuerDto } from "./dto/create-issuer.dto";
 import { ListIssuersQueryDto } from "./dto/list-issuers-query.dto";
 import { UpdateIssuerStatusDto } from "./dto/update-issuer-status.dto";
@@ -64,6 +75,37 @@ export class IssuersController {
     @CorrelationId() correlationId: string,
   ) {
     return this.organizationsService.updateStatus(user, id, dto, correlationId);
+  }
+
+  @Get(":id/wallets")
+  @ApiOperation({ summary: "Danh sách ví EVM đã gắn cho tổ chức" })
+  listWallets(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.organizationsService.listWallets(user, id);
+  }
+
+  @Post(":id/wallets")
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiOperation({ summary: "Ủy quyền ví EVM phát hành cho tổ chức" })
+  authorizeWallet(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: AuthorizeWalletDto,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.organizationsService.authorizeWallet(user, id, dto, correlationId);
+  }
+
+  @Post(":id/wallets/:walletId/revoke")
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiOperation({ summary: "Thu hồi ví EVM đã ủy quyền của tổ chức" })
+  revokeWallet(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Param("walletId") walletId: string,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.organizationsService.revokeWallet(user, id, walletId, correlationId);
   }
 }
 

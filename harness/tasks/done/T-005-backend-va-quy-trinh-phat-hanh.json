@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "id": "T-005",
+  "title": "Backend và quy trình phát hành",
+  "status": "done",
+  "priority": "high",
+  "objective": "Hoàn thiện tầng on-chain EVM (packages/blockchain với Mock & viem EVM gateway), quản lý ví issuer, publish-intent/chain-submissions/revoke-intent, nhập hàng loạt CSV/JSON (tới 2.000 dòng / 5 MB) và xác thực trạng thái on-chain qua EVM RPC.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md",
+    "project/docs/Phase2.md",
+    "project/docs/api-contract.md",
+    "project/docs/data-model.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/",
+      "worklog041226.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-005-backend-va-quy-trinh-phat-hanh.json",
+      "harness/tasks/done/T-005-backend-va-quy-trinh-phat-hanh.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-004",
+    "T-040"
+  ],
+  "preconditions": [
+    "Task T-004 và T-040 đã hoàn thành.",
+    "Container PostgreSQL certchain-postgres đang chạy trên cổng 5433.",
+    "Foundry anvil và forge sẵn sàng để chạy kiểm thử EVM trực tiếp."
+  ],
+  "implementation_notes": [
+    "Phần CRUD tổ chức/người dùng/khóa học/học viên, batch state machine, OffChainIssuanceAdapter, thu hồi, cấp lại, audit log và bản vá T-037/T-040 đã hoàn thành tại project/apps/api.",
+    "T-005 bổ sung workspace @certchain/blockchain (ABI, calldata encoders, MockBlockchainGateway, EvmBlockchainGateway dùng viem), migration bảng issuer_wallets/blockchain_transactions/chain_events, các endpoint ví/intent/submission/import CSV-JSON và xác thực qua EVM RPC."
+  ],
+  "checklist": [
+    "[Đã xong ở T-023/T-037/T-040] NestJS modules, CRUD, batch approve/freeze/snapshot, audit log, OffChainIssuanceAdapter và 12 bản vá backend.",
+    "Tạo package @certchain/blockchain (ABI, calldata encoders, MockBlockchainGateway, EvmBlockchainGateway dùng viem).",
+    "Bổ sung Prisma schema và migration cho issuer_wallets, blockchain_transactions, chain_events cùng seed ví demo.",
+    "Bổ sung API quản lý ví (/v1/issuers/:id/wallets), publish-intent, chain-submissions và revoke-intent.",
+    "Bổ sung API nhập hàng loạt CSV/JSON (/v1/learners/import và /v1/batches/:id/entries/import) giới hạn 5 MB / 2.000 dòng, kiểm tra trùng và ngày hợp lệ.",
+    "Kiểm tra receipt, event và chain metadata; xử lý transaction thất bại hoặc từ chối ký; đảm bảo retry idempotent.",
+    "Nâng cấp VerificationService đọc on-chain root/revocation qua EVM RPC và trả INDETERMINATE khi RPC lỗi.",
+    "Bổ sung unit tests, mock E2E tests và script kiểm thử end-to-end live trên Anvil."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Có thể tạo một batch, import CSV/JSON, validate/approve/freeze, tạo publish-intent, ký bằng ví issuer, gửi chain-submissions, kiểm tra receipt + event và lưu trạng thái CONFIRMED (bao gồm kiểm chứng trực tiếp trên Anvil). Nếu receipt lỗi hoặc lệch root/event, batch chuyển FAILED và không phát hành chứng chỉ.",
+      "verification": "Unit tests, E2E mock tests và script verify-evm-anvil.mjs trên Anvil live."
+    },
+    {
+      "id": "AC-2",
+      "description": "Hỗ trợ revoke-intent + chain-submissions thu hồi trên chain và VerificationService đối chiếu on_chain_anchor/revocation qua RPC, trả INDETERMINATE khi RPC không khả dụng.",
+      "verification": "Unit tests verification.service.spec.ts, onchain-issuance.e2e-spec.ts và verify-evm-anvil.mjs."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "blockchain-build",
+      "command": "npm.cmd run build --workspace @certchain/blockchain",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "blockchain-format",
+      "command": "npm.cmd exec --offline -- prettier --check --config apps/api/.prettierrc packages/blockchain/src",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "blockchain-lint",
+      "command": "npm.cmd exec --offline -- eslint --config apps/api/eslint.config.mjs packages/blockchain/src",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "api-unit-regression",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 240000
+    },
+    {
+      "name": "anvil-live-e2e",
+      "command": "node scripts/verify-evm-anvil.mjs",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Package @certchain/blockchain với MockBlockchainGateway và EvmBlockchainGateway (viem).",
+    "Prisma migration cho issuer_wallets, blockchain_transactions, chain_events và seed ví demo.",
+    "API quản lý ví, publish-intent, chain-submissions, revoke-intent, CSV/JSON import và xác thực EVM RPC.",
+    "Unit tests, E2E mock tests và script kiểm thử live trên Anvil."
+  ],
+  "out_of_scope": [
+    "Giao diện Web kết nối MetaMask/wagmi và sửa lỗi UI (thuộc T-006).",
+    "Worker/Indexer nền đọc bù sự kiện định kỳ (thuộc T-008)."
+  ],
+  "risks": [
+    "Chế độ evm phụ thuộc RPC ổn định; lỗi hoặc timeout RPC phải trả INDETERMINATE chứ không báo VALID.",
+    "Mạng khi cài đặt viem hoặc xung đột cổng Anvil nếu có tiến trình chạy nền."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/05-backend-va-quy-trinh-phat-hanh.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 3–5",
+  "completed_at": "2026-12-04T14:29:16.565Z"
+}

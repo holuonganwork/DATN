@@ -59,6 +59,21 @@ export class CredentialsController {
     return this.credentialsService.revoke(user, id, dto, idempotencyKey, correlationId);
   }
 
+  @Post(":id/revoke-intent")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({ summary: "Tạo calldata revokeCredential và transaction intent chờ ví ký" })
+  revokeIntent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: RevokeCredentialDto,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.credentialsService.revokeIntent(user, id, dto, idempotencyKey, correlationId);
+  }
+
   @Post(":id/reissue")
   @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
   @ApiHeader({ name: "Idempotency-Key", required: true })

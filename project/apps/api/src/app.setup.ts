@@ -1,10 +1,13 @@
 import { HttpStatus, INestApplication, ValidationPipe } from "@nestjs/common";
+import { json, text } from "express";
 import helmet from "helmet";
 import { AppError } from "./common/errors/app-error";
 import { ERROR_CODES } from "./common/errors/error-codes";
 
 export const configureApp = (app: INestApplication, webOrigin: string): void => {
   app.use(helmet());
+  app.use(json({ limit: "6mb" }));
+  app.use(text({ type: ["text/csv", "text/plain"], limit: "6mb" }));
   app.enableCors({
     origin: webOrigin.split(",").map((item) => item.trim()),
     credentials: true,
