@@ -64,6 +64,21 @@ export class BatchesController {
     return this.batchesService.addEntry(user, id, dto, correlationId);
   }
 
+  @Post(":id/entries/import")
+  @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
+  @ApiOperation({
+    summary: "Nhập hàng loạt dòng học viên vào lô từ CSV hoặc JSON (tối đa 5 MB / 2.000 dòng)",
+  })
+  importEntries(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @Headers("content-type") contentType: string | undefined,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.batchesService.importEntries(user, id, body, contentType, correlationId);
+  }
+
   @Patch(":id/entries/:entryId")
   @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
   @ApiOperation({ summary: "Cập nhật dòng học viên trong lô (khi DRAFT/VALIDATED)" })
@@ -137,5 +152,19 @@ export class BatchesController {
     @CorrelationId() correlationId: string,
   ) {
     return this.batchesService.publish(user, id, idempotencyKey, correlationId);
+  }
+
+  @Post(":id/publish-intent")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiOperation({ summary: "Tạo calldata publishBatch và transaction intent chờ ví issuer ký" })
+  publishIntent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.batchesService.publishIntent(user, id, idempotencyKey, correlationId);
   }
 }

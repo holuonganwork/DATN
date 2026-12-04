@@ -66,6 +66,54 @@ describe("env.schema & test DB guard", () => {
     expect(prod.DATABASE_URL).toBe(validProdDb);
   });
 
+  it("requires an explicit s/m/h/d unit for JWT_EXPIRES_IN", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        JWT_EXPIRES_IN: "120",
+      }),
+    ).toThrow(/JWT_EXPIRES_IN/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        JWT_EXPIRES_IN: "0s",
+      }),
+    ).toThrow(/JWT_EXPIRES_IN/);
+
+    const valid = validateEnv({
+      NODE_ENV: "development",
+      JWT_EXPIRES_IN: "120s",
+    });
+    expect(valid.JWT_EXPIRES_IN).toBe("120s");
+  });
+
+  it("enforces EVM_RPC_URL and non-zero ANCHOR_REGISTRY_ADDRESS when ISSUANCE_MODE=evm", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        ISSUANCE_MODE: "evm",
+      }),
+    ).toThrow(/EVM_RPC_URL/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        ISSUANCE_MODE: "evm",
+        EVM_RPC_URL: "http://127.0.0.1:8545",
+      }),
+    ).toThrow(/ANCHOR_REGISTRY_ADDRESS/);
+
+    const validEvm = validateEnv({
+      NODE_ENV: "development",
+      ISSUANCE_MODE: "evm",
+      EVM_RPC_URL: "http://127.0.0.1:8545",
+      ANCHOR_REGISTRY_ADDRESS: "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    });
+    expect(validEvm.ISSUANCE_MODE).toBe("evm");
+    expect(validEvm.EVM_RPC_URL).toBe("http://127.0.0.1:8545");
+  });
+
   it("enforces _test database name and local host in assert-test-db.mjs", () => {
     const guardUrl = pathToFileURL(
       path.resolve(__dirname, "../../scripts/assert-test-db.mjs"),

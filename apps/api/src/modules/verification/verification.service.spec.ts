@@ -9,6 +9,7 @@ import {
   CredentialAnchor,
   CredentialPackage,
 } from "@certchain/credential-core";
+import { MockBlockchainGateway } from "@certchain/blockchain";
 import { VerificationService } from "./verification.service";
 
 describe("VerificationService (unit)", () => {
@@ -159,5 +160,65 @@ describe("VerificationService (unit)", () => {
     expect(revocationCheck?.status).toBe("FAIL");
     expect(revocationCheck?.detail).not.toContain(internalNote);
     expect(JSON.stringify(byCode)).not.toContain(internalNote);
+  });
+
+  it("verifies on-chain batch root, on-chain revocation, and returns INDETERMINATE on RPC errors when ISSUANCE_MODE=mock", async () => {
+    const pkg = makeValidPackage();
+    const mockGateway = new MockBlockchainGateway();
+    mockGateway.seedBatch(pkg.anchor.batchId, {
+      issuerId: pkg.anchor.issuerId,
+      merkleRoot: pkg.proof.root,
+      publishedBy: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      publishedAt: 1700000000,
+    });
+
+    const mockModeConfig = {
+      get: jest.fn((key: keyof AppEnv) => {
+        if (key === "ANCHOR_CHAIN_ID") return chainId;
+        if (key === "ANCHOR_REGISTRY_ADDRESS") return registryAddress;
+        if (key === "ISSUANCE_MODE") return "mock";
+        return undefined;
+      }),
+    } as unknown as ConfigService<AppEnv, true>;
+
+    const mockPrisma = {
+      batch: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: pkg.anchor.batchId,
+          code: "BATCH-001",
+          organizationId: pkg.anchor.issuerId,
+          status: "CONFIRMED",
+          merkleRoot: pkg.proof.root,
+        }),
+      },
+      credential: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: pkg.payload.credentialId,
+          code: "CERT-UNIT-9999",
+          batchId: pkg.anchor.batchId,
+          status: "ISSUED",
+          leaf: pkg.proof.leaf,
+          payloadDigest: computePayloadDigest(pkg.payload),
+        }),
+      },
+    } as unknown as PrismaService;
+
+    const service = new VerificationService(mockPrisma, mockModeConfig, clock, mockGateway);
+
+    const validReport = await service.verifyPackage(pkg);
+    expect(validReport.result).toBe("VALID");
+    expect(validReport.checks.find((c) => c.key === "on_chain_anchor")?.status).toBe("PASS");
+
+    mockGateway.seedRevocation(pkg.anchor.batchId, pkg.proof.leaf, 1700000500);
+    const revokedReport = await service.verifyPackage(pkg);
+    expect(revokedReport.result).toBe("REVOKED");
+    expect(revokedReport.checks.find((c) => c.key === "revocation")?.status).toBe("FAIL");
+
+    mockGateway.setScenario("rpc-unavailable");
+    const indeterminateReport = await service.verifyPackage(pkg);
+    expect(indeterminateReport.result).toBe("INDETERMINATE");
+    expect(indeterminateReport.checks.find((c) => c.key === "on_chain_anchor")?.status).toBe(
+      "UNAVAILABLE",
+    );
   });
 });

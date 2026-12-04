@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
@@ -25,6 +25,21 @@ export class LearnersController {
     @CorrelationId() correlationId: string,
   ) {
     return this.learnersService.create(user, dto, correlationId);
+  }
+
+  @Post("import")
+  @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
+  @ApiOperation({
+    summary: "Nhập hàng loạt hồ sơ học viên từ CSV hoặc JSON (tối đa 5 MB / 2.000 dòng)",
+  })
+  importBulk(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: unknown,
+    @Headers("content-type") contentType: string | undefined,
+    @Query("organizationId") organizationId: string | undefined,
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.learnersService.importBulk(user, body, contentType, organizationId, correlationId);
   }
 
   @Get()

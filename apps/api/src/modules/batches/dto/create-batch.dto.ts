@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsString, MaxLength, MinLength } from "class-validator";
+import { IsOptionalNonNull } from "../../../common/validators/optional-non-null.validator";
 
 export class CreateBatchDto {
   @ApiProperty({ example: "crs_01..." })
@@ -14,7 +15,7 @@ export class CreateBatchDto {
   title!: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsString()
   organizationId?: string;
 }

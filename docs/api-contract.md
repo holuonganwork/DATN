@@ -111,7 +111,14 @@ Trong pha off-chain trước khi tích hợp smart contract (`T-005`), API tại
 - Triển khai CRUD `/v1/issuers`, `/v1/public/issuers`, `/v1/courses`, `/v1/learners` (nhập từng bản ghi JSON, chưa gồm CSV import và upload PDF).
 - Chạy đầy đủ luồng Batch `DRAFT -> VALIDATED -> APPROVED -> FROZEN -> PENDING_CHAIN -> CONFIRMED / FAILED` thông qua cổng `IssuancePort` (`OffChainIssuanceAdapter`) tại `POST /v1/batches/{id}/publish` (yêu cầu header `Idempotency-Key`), khóa chỉnh sửa sau `FROZEN` với mã lỗi `BATCH_NOT_MUTABLE`.
 - Triển khai `GET /v1/credentials`, `GET /v1/credentials/{id}`, `GET /v1/credentials/{id}/package`, `POST /v1/credentials/{id}/revoke` (`Idempotency-Key`), `POST /v1/credentials/{id}/reissue` (`Idempotency-Key`), `GET /v1/public/credentials/{code}`, `POST /v1/verifications` và `GET /v1/audit`.
-- Ở `POST /v1/verifications` và `GET /v1/public/credentials/{code}`, hai check chưa kích hoạt ở chế độ off-chain (`on_chain_anchor` và `pdf_sha256`) trả về `status: "SKIPPED"` thay vì `PASS`/`FAIL`; các bước `schema`, `trusted_anchor`, `payload_digest`, `merkle_proof`, `issuer_record`, `revocation`, `expiry` được kiểm tra đầy đủ. Các endpoint `publish-intent`, `chain-submissions`, `wallets`, `revoke-intent` trong bảng MVP sẽ được bổ sung ở task tích hợp blockchain.
+- Ở `POST /v1/verifications` và `GET /v1/public/credentials/{code}`, hai check chưa kích hoạt ở chế độ off-chain (`on_chain_anchor` và `pdf_sha256`) trả về `status: "SKIPPED"` thay vì `PASS`/`FAIL`; các bước `schema`, `trusted_anchor`, `payload_digest`, `merkle_proof`, `issuer_record`, `revocation`, `expiry` được kiểm tra đầy đủ.
+
+## Phiên bản On-Chain & Nhập hàng loạt (`T-005`)
+
+- Bổ sung workspace `@certchain/blockchain` (`MockBlockchainGateway` và `EvmBlockchainGateway` dùng `viem`) gắn với `ISSUANCE_MODE=offchain | mock | evm`.
+- Triển khai quản lý ví `GET /v1/issuers/{id}/wallets`, `POST /v1/issuers/{id}/wallets`, `POST /v1/issuers/{id}/wallets/{walletId}/revoke` (kèm `onChainIntents` calldata), tạo giao dịch chờ ký `POST /v1/batches/{id}/publish-intent` (`202`) và `POST /v1/credentials/{id}/revoke-intent` (`202`), ghi nhận & xác minh receipt/event tại `POST /v1/chain-submissions` và `GET /v1/chain-submissions/{id}`.
+- Triển khai nhập hàng loạt CSV/JSON (tối đa 5 MB / 2.000 dòng, trả lỗi theo từng dòng) tại `POST /v1/learners/import` và `POST /v1/batches/{id}/entries/import`.
+- `VerificationService` đọc trạng thái batch và thu hồi trực tiếp qua EVM RPC khi `ISSUANCE_MODE=mock|evm`, trả `INDETERMINATE` (`on_chain_anchor: UNAVAILABLE`) nếu RPC lỗi hoặc timeout.
 
 ## API không được làm
 

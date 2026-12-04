@@ -54,6 +54,25 @@ enum CredentialStatus {
   SUPERSEDED
 }
 
+enum IssuerWalletStatus {
+  AUTHORIZED
+  REVOKED
+}
+
+enum BlockchainOperation {
+  PUBLISH_BATCH
+  REVOKE_CREDENTIAL
+}
+
+enum BlockchainTxStatus {
+  CREATED
+  AWAITING_SIGNATURE
+  SUBMITTED
+  CONFIRMED
+  FAILED
+  UNKNOWN
+}
+
 model Organization {
   id              String             @id
   code            String             @unique
@@ -64,12 +83,14 @@ model Organization {
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
 
-  users       User[]
-  courses     Course[]
-  learners    Learner[]
-  batches     Batch[]
-  credentials Credential[]
-  auditLogs   AuditLog[]
+  users                  User[]
+  issuerWallets          IssuerWallet[]
+  courses                Course[]
+  learners               Learner[]
+  batches                Batch[]
+  credentials            Credential[]
+  blockchainTransactions BlockchainTransaction[]
+  auditLogs              AuditLog[]
 
   @@map("organizations")
 }
@@ -157,12 +178,13 @@ model Batch {
   createdAt             DateTime    @default(now()) @map("created_at")
   updatedAt             DateTime    @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  course       Course       @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  createdBy    User         @relation("BatchCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  approvedBy   User?        @relation("BatchApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
-  entries      BatchEntry[]
-  credentials  Credential[]
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  course                 Course                  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy              User                    @relation("BatchCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy             User?                   @relation("BatchApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  entries                BatchEntry[]
+  credentials            Credential[]
+  blockchainTransactions BlockchainTransaction[]
 
   @@index([organizationId, status])
   @@map("batches")
@@ -219,12 +241,13 @@ model Credential {
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  batch        Batch        @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  batchEntry   BatchEntry   @relation(fields: [batchEntryId], references: [id], onDelete: Restrict)
-  learner      Learner      @relation(fields: [learnerId], references: [id], onDelete: Restrict)
-  reissuedFrom Credential?  @relation("CredentialReissue", fields: [reissuedFromId], references: [id], onDelete: SetNull)
-  reissuedTo   Credential?  @relation("CredentialReissue")
+  organization           Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batch                  Batch                   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  batchEntry             BatchEntry              @relation(fields: [batchEntryId], references: [id], onDelete: Restrict)
+  learner                Learner                 @relation(fields: [learnerId], references: [id], onDelete: Restrict)
+  reissuedFrom           Credential?             @relation("CredentialReissue", fields: [reissuedFromId], references: [id], onDelete: SetNull)
+  reissuedTo             Credential?             @relation("CredentialReissue")
+  blockchainTransactions BlockchainTransaction[]
 
   @@unique([batchId, leaf])
   @@index([organizationId, status])
@@ -265,4 +288,76 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([aggregateType, aggregateId])
   @@map("audit_logs")
+}
+
+model IssuerWallet {
+  id               String             @id
+  organizationId   String             @map("organization_id")
+  chainId          Int                @map("chain_id")
+  address          String
+  status           IssuerWalletStatus @default(AUTHORIZED)
+  authorizedById   String?            @map("authorized_by_id")
+  authorizedAt     DateTime           @default(now()) @map("authorized_at")
+  revokedAt        DateTime?          @map("revoked_at")
+  revocationReason String?            @map("revocation_reason")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([chainId, address])
+  @@index([organizationId, status])
+  @@map("issuer_wallets")
+}
+
+model BlockchainTransaction {
+  id              String              @id
+  operation       BlockchainOperation
+  chainId         Int                 @map("chain_id")
+  registryAddress String              @map("registry_address")
+  organizationId  String              @map("organization_id")
+  batchId         String?             @map("batch_id")
+  credentialId    String?             @map("credential_id")
+  walletAddress   String              @map("wallet_address")
+  idempotencyKey  String              @map("idempotency_key")
+  calldata        String
+  reason          String?
+  txHash          String?             @map("tx_hash")
+  status          BlockchainTxStatus  @default(AWAITING_SIGNATURE)
+  blockNumber     Int?                @map("block_number")
+  receiptJson     Json?               @map("receipt_json")
+  failureCode     String?             @map("failure_code")
+  failureMessage  String?             @map("failure_message")
+  confirmedAt     DateTime?           @map("confirmed_at")
+  createdById     String?             @map("created_by_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  batch        Batch?       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  credential   Credential?  @relation(fields: [credentialId], references: [id], onDelete: Restrict)
+
+  @@unique([chainId, registryAddress, idempotencyKey])
+  @@unique([chainId, txHash])
+  @@index([organizationId, status])
+  @@index([batchId])
+  @@index([credentialId])
+  @@map("blockchain_transactions")
+}
+
+model ChainEvent {
+  id              String    @id
+  chainId         Int       @map("chain_id")
+  contractAddress String    @map("contract_address")
+  blockNumber     Int       @map("block_number")
+  txHash          String    @map("tx_hash")
+  logIndex        Int       @map("log_index")
+  eventName       String    @map("event_name")
+  payloadJson     Json      @map("payload_json")
+  processedAt     DateTime? @map("processed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@unique([chainId, contractAddress, txHash, logIndex])
+  @@index([chainId, contractAddress, blockNumber])
+  @@map("chain_events")
 }

@@ -1,26 +1,32 @@
 import { randomBytes } from "node:crypto";
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   Batch,
   BatchEntry,
   BatchStatus,
+  BlockchainOperation,
+  BlockchainTxStatus,
   CourseStatus,
   CredentialStatus,
   EntryValidationStatus,
+  IssuerWalletStatus,
   OrganizationStatus,
   Prisma,
   Role,
 } from "@prisma/client";
 import { ulid } from "ulid";
+import { BlockchainGateway, encodePublishBatchCalldata } from "@certchain/blockchain";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope, resolveActorOrganizationId } from "../../common/auth/org-scope";
 import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
 import { IdempotencyService } from "../../common/idempotency/idempotency.service";
+import { parseTabularImportInput, pickField } from "../../common/import/tabular-import.parser";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
+import { parseStrictIsoDate } from "../../common/validators/strict-iso-date.validator";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -37,6 +43,7 @@ import {
   toRfc3339UtcSeconds,
   verifyMerkleLeafProof,
 } from "@certchain/credential-core";
+import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
 import { ISSUANCE_PORT, IssuancePort } from "../issuance/issuance.port";
 import {
   assertBatchApprovable,
@@ -163,6 +170,7 @@ export class BatchesService {
     private readonly idempotencyService: IdempotencyService,
     @Inject(ISSUANCE_PORT) private readonly issuancePort: IssuancePort,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
+    @Optional() @Inject(BLOCKCHAIN_GATEWAY) private readonly blockchainGateway?: BlockchainGateway,
   ) {}
 
   async create(
@@ -290,6 +298,347 @@ export class BatchesService {
     return mapBatch(batch, batch.entries);
   }
 
+  async importEntries(
+    actor: AuthenticatedUser,
+    batchId: string,
+    body: unknown,
+    contentType: string | undefined,
+    correlationId: string,
+  ) {
+    const batch = await this.prisma.batch.findUnique({
+      where: { id: batchId },
+      include: { course: true },
+    });
+    if (!batch) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy lô chứng chỉ",
+      );
+    }
+    assertOrgScope(actor, batch.organizationId);
+    runPolicy(() => assertBatchEditable(batch.status));
+
+    const { sourceFormat, rows } = parseTabularImportInput(body, contentType);
+    const rowErrors: Array<{ row: number; subjectRef?: string; errors: string[] }> = [];
+    const seenKeys = new Set<string>();
+
+    const parsedRows: Array<{
+      rowNumber: number;
+      learnerIdInput: string | null;
+      subjectRef: string | null;
+      displayName: string | null;
+      cohort: string | null;
+      contactRef: string | null;
+      result: string;
+      issuedAt: Date;
+      expiresAt: Date | null;
+    }> = [];
+
+    for (const row of rows) {
+      const errors: string[] = [];
+      const rawLearnerId = pickField(row.raw, ["learnerId", "learner_id"]);
+      const rawSubject = pickField(row.raw, ["subjectRef", "subject_ref", "ma_hoc_vien"]);
+      const rawName = pickField(row.raw, [
+        "displayName",
+        "display_name",
+        "holderName",
+        "holder_name",
+        "ho_ten",
+      ]);
+      const rawCohort = pickField(row.raw, ["cohort", "lop", "khoa"]);
+      const rawContact = pickField(row.raw, ["contactRef", "contact_ref", "lien_he"]);
+      const rawResult = pickField(row.raw, ["result", "ket_qua", "diem"]);
+      const rawIssuedAt = pickField(row.raw, ["issuedAt", "issued_at", "ngay_cap"]);
+      const rawExpiresAt = pickField(row.raw, ["expiresAt", "expires_at", "ngay_het_han"]);
+
+      const learnerIdInput = rawLearnerId ? normalizeText(rawLearnerId) : null;
+      const subjectRef = rawSubject ? normalizeText(rawSubject).toUpperCase() : null;
+      const displayName = rawName ? normalizeText(rawName) : null;
+      const cohort = rawCohort ? normalizeText(rawCohort) : null;
+      const contactRef = rawContact ? normalizeText(rawContact) : null;
+      const result = rawResult ? normalizeText(rawResult) : "";
+
+      if (!learnerIdInput && !subjectRef) {
+        errors.push("Cần cung cấp learnerId hoặc subjectRef");
+      }
+      if (subjectRef && (subjectRef.length < 2 || subjectRef.length > 64)) {
+        errors.push("subjectRef phải có từ 2 đến 64 ký tự");
+      }
+      if (displayName && (displayName.length < 2 || displayName.length > 120)) {
+        errors.push("displayName phải có từ 2 đến 120 ký tự");
+      }
+      if (result.length < 1 || result.length > 120) {
+        errors.push("result phải có từ 1 đến 120 ký tự");
+      }
+
+      let issuedAt = new Date(Number.NaN);
+      if (!rawIssuedAt) {
+        errors.push("Thiếu ngày cấp issuedAt");
+      } else {
+        try {
+          issuedAt = parseStrictIsoDate(rawIssuedAt);
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : "Ngày cấp issuedAt không hợp lệ");
+        }
+      }
+
+      let expiresAt: Date | null = null;
+      if (rawExpiresAt) {
+        try {
+          expiresAt = parseStrictIsoDate(rawExpiresAt);
+          if (!Number.isNaN(issuedAt.getTime()) && expiresAt.getTime() <= issuedAt.getTime()) {
+            errors.push("Ngày hết hạn expiresAt phải sau ngày cấp");
+          }
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : "Ngày hết hạn expiresAt không hợp lệ");
+        }
+      }
+
+      const dedupeKey = learnerIdInput
+        ? `id:${learnerIdInput}`
+        : subjectRef
+          ? `ref:${subjectRef}`
+          : "";
+      if (dedupeKey && seenKeys.has(dedupeKey)) {
+        errors.push(`Học viên bị trùng trong dữ liệu nhập (${subjectRef ?? learnerIdInput})`);
+      }
+      if (dedupeKey) {
+        seenKeys.add(dedupeKey);
+      }
+
+      if (errors.length > 0) {
+        rowErrors.push({ row: row.rowNumber, subjectRef: subjectRef ?? undefined, errors });
+      } else {
+        parsedRows.push({
+          rowNumber: row.rowNumber,
+          learnerIdInput,
+          subjectRef,
+          displayName,
+          cohort,
+          contactRef,
+          result,
+          issuedAt,
+          expiresAt,
+        });
+      }
+    }
+
+    const inputIds = parsedRows.map((r) => r.learnerIdInput).filter((v): v is string => Boolean(v));
+    const inputRefs = parsedRows.map((r) => r.subjectRef).filter((v): v is string => Boolean(v));
+
+    const existingLearners =
+      inputIds.length > 0 || inputRefs.length > 0
+        ? await this.prisma.learner.findMany({
+            where: {
+              organizationId: batch.organizationId,
+              OR: [
+                ...(inputIds.length > 0 ? [{ id: { in: inputIds } }] : []),
+                ...(inputRefs.length > 0 ? [{ subjectRef: { in: inputRefs } }] : []),
+              ],
+            },
+          })
+        : [];
+
+    const byId = new Map(existingLearners.map((l) => [l.id, l]));
+    const byRef = new Map(existingLearners.map((l) => [l.subjectRef, l]));
+
+    const learnersToCreate: Array<{
+      id: string;
+      organizationId: string;
+      subjectRef: string;
+      displayName: string;
+      cohort: string | null;
+      contactRef: string | null;
+    }> = [];
+
+    const resolvedRows: Array<{
+      rowNumber: number;
+      learnerId: string;
+      subjectRef: string;
+      displayName: string;
+      result: string;
+      issuedAt: Date;
+      expiresAt: Date | null;
+    }> = [];
+
+    for (const item of parsedRows) {
+      const existing = item.learnerIdInput
+        ? byId.get(item.learnerIdInput)
+        : item.subjectRef
+          ? byRef.get(item.subjectRef)
+          : undefined;
+
+      if (existing) {
+        resolvedRows.push({
+          rowNumber: item.rowNumber,
+          learnerId: existing.id,
+          subjectRef: existing.subjectRef,
+          displayName: existing.displayName,
+          result: item.result,
+          issuedAt: item.issuedAt,
+          expiresAt: item.expiresAt,
+        });
+        continue;
+      }
+
+      if (item.learnerIdInput && !item.subjectRef) {
+        rowErrors.push({
+          row: item.rowNumber,
+          errors: [`Không tìm thấy học viên ${item.learnerIdInput} thuộc tổ chức`],
+        });
+        continue;
+      }
+
+      if (!item.subjectRef || !item.displayName) {
+        rowErrors.push({
+          row: item.rowNumber,
+          subjectRef: item.subjectRef ?? undefined,
+          errors: ["Học viên chưa có trong hệ thống: cần cung cấp cả subjectRef và displayName"],
+        });
+        continue;
+      }
+
+      const newLearnerId = `lrn_${ulid().toLowerCase()}`;
+      learnersToCreate.push({
+        id: newLearnerId,
+        organizationId: batch.organizationId,
+        subjectRef: item.subjectRef,
+        displayName: item.displayName,
+        cohort: item.cohort,
+        contactRef: item.contactRef,
+      });
+      resolvedRows.push({
+        rowNumber: item.rowNumber,
+        learnerId: newLearnerId,
+        subjectRef: item.subjectRef,
+        displayName: item.displayName,
+        result: item.result,
+        issuedAt: item.issuedAt,
+        expiresAt: item.expiresAt,
+      });
+    }
+
+    if (resolvedRows.length > 0) {
+      const existingEntries = await this.prisma.batchEntry.findMany({
+        where: {
+          batchId,
+          learnerId: { in: resolvedRows.map((r) => r.learnerId) },
+        },
+        select: { learnerId: true },
+      });
+      const inBatchSet = new Set(existingEntries.map((e) => e.learnerId));
+      for (const item of resolvedRows) {
+        if (inBatchSet.has(item.learnerId)) {
+          rowErrors.push({
+            row: item.rowNumber,
+            subjectRef: item.subjectRef,
+            errors: [`Học viên ${item.subjectRef} đã có trong lô ${batch.code}`],
+          });
+        }
+      }
+    }
+
+    if (rowErrors.length > 0) {
+      rowErrors.sort((a, b) => a.row - b.row);
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_ERROR,
+        `Dữ liệu nhập vào lô có ${rowErrors.length} dòng lỗi`,
+        { rowErrors, errorCount: rowErrors.length, totalRows: rows.length },
+      );
+    }
+
+    const entryCreateRows = resolvedRows.map((item) => ({
+      id: `ent_${ulid().toLowerCase()}`,
+      batchId,
+      learnerId: item.learnerId,
+      credentialId: `cred_${ulid().toLowerCase()}`,
+      subjectRefSnapshot: item.subjectRef,
+      holderNameSnapshot: item.displayName,
+      courseNameSnapshot: normalizeText(batch.course.name),
+      result: item.result,
+      issuedAt: item.issuedAt,
+      expiresAt: item.expiresAt,
+      nonce: `n_${randomBytes(8).toString("hex")}`,
+      pdfFileName: null,
+      pdfSha256: null,
+      validationStatus: EntryValidationStatus.PENDING,
+      validationErrors: [],
+    }));
+
+    const savedBatch = await this.prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.batch.updateMany({
+          where: {
+            id: batchId,
+            status: { in: [BatchStatus.DRAFT, BatchStatus.VALIDATED] },
+          },
+          data: {
+            status: BatchStatus.DRAFT,
+            merkleRoot: null,
+            inputDigest: null,
+            approvedById: null,
+          },
+        });
+        if (locked.count === 0) {
+          throw new AppError(
+            HttpStatus.CONFLICT,
+            ERROR_CODES.BATCH_NOT_MUTABLE,
+            "Lô không ở trạng thái cho phép chỉnh sửa danh sách",
+          );
+        }
+
+        for (let offset = 0; offset < learnersToCreate.length; offset += 500) {
+          await tx.learner.createMany({ data: learnersToCreate.slice(offset, offset + 500) });
+        }
+        for (let offset = 0; offset < entryCreateRows.length; offset += 500) {
+          await tx.batchEntry.createMany({ data: entryCreateRows.slice(offset, offset + 500) });
+        }
+
+        const totalEntries = await tx.batchEntry.count({ where: { batchId } });
+        const updated = await tx.batch.update({
+          where: { id: batchId },
+          data: {
+            status: BatchStatus.DRAFT,
+            entryCount: totalEntries,
+            merkleRoot: null,
+            inputDigest: null,
+            approvedById: null,
+          },
+        });
+
+        await this.auditService.record(tx, {
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          actorName: actor.displayName,
+          organizationId: batch.organizationId,
+          action: "BATCH_ENTRIES_IMPORTED",
+          aggregateType: "BATCH",
+          aggregateId: batch.id,
+          correlationId,
+          detail: `Nhập hàng loạt ${entryCreateRows.length} dòng vào lô ${batch.code} (${sourceFormat})`,
+          metadata: {
+            batchCode: batch.code,
+            importedCount: entryCreateRows.length,
+            createdLearnersCount: learnersToCreate.length,
+            sourceFormat,
+          },
+        });
+
+        return updated;
+      },
+      { maxWait: 10000, timeout: 30000 },
+    );
+
+    return {
+      batch: mapBatch(savedBatch),
+      importedCount: entryCreateRows.length,
+      createdLearnersCount: learnersToCreate.length,
+      sourceFormat,
+    };
+  }
+
   async addEntry(
     actor: AuthenticatedUser,
     batchId: string,
@@ -376,8 +725,8 @@ export class BatchesService {
           holderNameSnapshot: normalizeText(learner.displayName),
           courseNameSnapshot: normalizeText(batch.course.name),
           result: normalizeText(dto.result),
-          issuedAt: new Date(dto.issuedAt),
-          expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+          issuedAt: parseStrictIsoDate(dto.issuedAt),
+          expiresAt: dto.expiresAt ? parseStrictIsoDate(dto.expiresAt) : null,
           nonce,
           pdfFileName: null,
           pdfSha256: null,
@@ -470,9 +819,9 @@ export class BatchesService {
         where: { id: entryId },
         data: {
           ...(dto.result !== undefined ? { result: normalizeText(dto.result) } : {}),
-          ...(dto.issuedAt !== undefined ? { issuedAt: new Date(dto.issuedAt) } : {}),
+          ...(dto.issuedAt !== undefined ? { issuedAt: parseStrictIsoDate(dto.issuedAt) } : {}),
           ...(dto.expiresAt !== undefined
-            ? { expiresAt: dto.expiresAt === null ? null : new Date(dto.expiresAt) }
+            ? { expiresAt: dto.expiresAt === null ? null : parseStrictIsoDate(dto.expiresAt) }
             : {}),
           validationStatus: EntryValidationStatus.PENDING,
           validationErrors: [],
@@ -1168,6 +1517,163 @@ export class BatchesService {
         });
 
         return mapBatch(failed, failed.entries);
+      },
+    });
+  }
+
+  async publishIntent(
+    actor: AuthenticatedUser,
+    batchId: string,
+    idempotencyKey: string | undefined,
+    correlationId: string,
+  ) {
+    const batchHeader = await this.prisma.batch.findUnique({
+      where: { id: batchId },
+      select: { id: true, organizationId: true },
+    });
+    if (!batchHeader) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy lô chứng chỉ",
+      );
+    }
+    assertOrgScope(actor, batchHeader.organizationId);
+
+    const issuanceMode = this.config.get("ISSUANCE_MODE", { infer: true });
+
+    return this.idempotencyService.executeInTransaction({
+      organizationId: batchHeader.organizationId,
+      scope: `batch:publish-intent:${batchId}`,
+      idempotencyKey,
+      requestBody: { batchId },
+      statusCode: HttpStatus.ACCEPTED,
+      authorize: () => {
+        assertOrgScope(actor, batchHeader.organizationId);
+      },
+      run: async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "batches" WHERE "id" = ${batchId} FOR UPDATE`;
+        const batch = await tx.batch.findUnique({
+          where: { id: batchId },
+          include: { organization: true },
+        });
+        if (!batch) {
+          throw new AppError(
+            HttpStatus.NOT_FOUND,
+            ERROR_CODES.NOT_FOUND,
+            "Không tìm thấy lô chứng chỉ",
+          );
+        }
+        assertOrgScope(actor, batch.organizationId);
+        if (batch.organization.status !== OrganizationStatus.ACTIVE) {
+          throw new AppError(
+            HttpStatus.FORBIDDEN,
+            ERROR_CODES.ORGANIZATION_NOT_ACTIVE,
+            "Tổ chức phát hành đang không ở trạng thái ACTIVE",
+          );
+        }
+        runPolicy(() => assertBatchPublishable(batch.status));
+        if (!batch.merkleRoot) {
+          throw new AppError(
+            HttpStatus.CONFLICT,
+            ERROR_CODES.INVALID_STATE_TRANSITION,
+            "Lô chưa có Merkle root đã đóng băng",
+          );
+        }
+
+        const wallet = await tx.issuerWallet.findFirst({
+          where: {
+            organizationId: batch.organizationId,
+            chainId: batch.anchorChainId,
+            status: IssuerWalletStatus.AUTHORIZED,
+          },
+        });
+        if (!wallet) {
+          throw new AppError(
+            HttpStatus.FORBIDDEN,
+            ERROR_CODES.WALLET_NOT_AUTHORIZED,
+            "Tổ chức chưa có ví EVM được ủy quyền cho mạng hiện tại",
+          );
+        }
+
+        if (issuanceMode !== "offchain" && this.blockchainGateway) {
+          let onChainAuthorized = false;
+          try {
+            onChainAuthorized = await this.blockchainGateway.isAuthorizedWallet(
+              batch.anchorChainId,
+              batch.anchorRegistryAddress,
+              batch.organizationId,
+              wallet.address,
+            );
+          } catch {
+            throw new AppError(
+              HttpStatus.SERVICE_UNAVAILABLE,
+              ERROR_CODES.VERIFICATION_INDETERMINATE,
+              "Không thể kiểm tra ví ủy quyền trên hợp đồng thông minh",
+            );
+          }
+          if (!onChainAuthorized) {
+            throw new AppError(
+              HttpStatus.FORBIDDEN,
+              ERROR_CODES.WALLET_NOT_AUTHORIZED,
+              "Ví của tổ chức chưa được ủy quyền hoặc tổ chức chưa ACTIVE trên smart contract",
+            );
+          }
+        }
+
+        const calldata = encodePublishBatchCalldata(
+          batch.organizationId,
+          batch.id,
+          batch.merkleRoot,
+        );
+        const cleanKey = (idempotencyKey ?? "").trim();
+
+        const btx = await tx.blockchainTransaction.create({
+          data: {
+            id: `btx_${ulid().toLowerCase()}`,
+            operation: BlockchainOperation.PUBLISH_BATCH,
+            chainId: batch.anchorChainId,
+            registryAddress: batch.anchorRegistryAddress,
+            organizationId: batch.organizationId,
+            batchId: batch.id,
+            walletAddress: wallet.address,
+            idempotencyKey: cleanKey,
+            calldata,
+            status: BlockchainTxStatus.AWAITING_SIGNATURE,
+            createdById: actor.userId,
+          },
+        });
+
+        await this.auditService.record(tx, {
+          actorUserId: actor.userId,
+          actorRole: actor.role,
+          actorName: actor.displayName,
+          organizationId: batch.organizationId,
+          action: "BATCH_PUBLISH_INTENT_CREATED",
+          aggregateType: "BATCH",
+          aggregateId: batch.id,
+          correlationId,
+          detail: `Tạo calldata publishBatch cho lô ${batch.code}`,
+          metadata: {
+            transactionId: btx.id,
+            batchCode: batch.code,
+            chainId: batch.anchorChainId,
+            walletAddress: wallet.address,
+          },
+        });
+
+        return {
+          transactionId: btx.id,
+          batchId: batch.id,
+          chainId: batch.anchorChainId,
+          registryAddress: batch.anchorRegistryAddress,
+          issuerId: batch.organizationId,
+          walletAddress: wallet.address,
+          merkleRoot: batch.merkleRoot,
+          calldata,
+          idempotencyKey: cleanKey,
+          status: btx.status,
+        };
       },
     });
   }

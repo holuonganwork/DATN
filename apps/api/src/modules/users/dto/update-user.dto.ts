@@ -1,22 +1,23 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Role, UserStatus } from "@prisma/client";
 import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsOptionalNonNull } from "../../../common/validators/optional-non-null.validator";
 
 export class UpdateUserDto {
   @ApiPropertyOptional()
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsString()
   @MinLength(2)
   @MaxLength(120)
   displayName?: string;
 
   @ApiPropertyOptional({ enum: Role })
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsEnum(Role)
   role?: Role;
 
   @ApiPropertyOptional({ enum: UserStatus })
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsEnum(UserStatus)
   status?: UserStatus;
 
@@ -26,7 +27,7 @@ export class UpdateUserDto {
   organizationId?: string | null;
 
   @ApiPropertyOptional({ minLength: 6 })
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsString()
   @MinLength(6)
   @MaxLength(128)

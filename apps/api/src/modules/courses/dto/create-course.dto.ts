@@ -10,6 +10,7 @@ import {
   Min,
   MinLength,
 } from "class-validator";
+import { IsOptionalNonNull } from "../../../common/validators/optional-non-null.validator";
 
 export class CreateCourseDto {
   @ApiProperty({ example: "BC-SEC-101" })
@@ -53,7 +54,7 @@ export class CreateCourseDto {
   description?: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @IsOptionalNonNull()
   @IsString()
   organizationId?: string;
 }

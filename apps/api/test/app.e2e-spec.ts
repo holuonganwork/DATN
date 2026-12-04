@@ -132,7 +132,7 @@ describe("Off-Chain Business Backend API (E2E)", () => {
 
   const truncateAllTables = async (): Promise<void> => {
     await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "audit_logs", "idempotency_records", "credentials", "batch_entries", "batches", "learners", "courses", "users", "organizations" CASCADE',
+      'TRUNCATE TABLE "audit_logs", "idempotency_records", "chain_events", "blockchain_transactions", "issuer_wallets", "credentials", "batch_entries", "batches", "learners", "courses", "users", "organizations" CASCADE',
     );
   };
 
