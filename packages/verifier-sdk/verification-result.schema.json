@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://certchain.local/schemas/verification-result.schema.json",
+  "title": "CertChain Independent Verification Result",
+  "type": "object",
+  "required": ["status", "verdictGroup", "verifiedAt", "summary", "credential", "anchor", "checks"],
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["VALID", "INVALID", "REVOKED", "EXPIRED", "INCOMPLETE"]
+    },
+    "verdictGroup": {
+      "type": "string",
+      "enum": ["VALID", "INVALID", "INCOMPLETE"]
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "credential": {
+      "type": ["object", "null"],
+      "required": [
+        "credentialId",
+        "issuerId",
+        "batchId",
+        "holder",
+        "courseId",
+        "courseName",
+        "result",
+        "issuedAt",
+        "expiresAt",
+        "pdfSha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "credentialId": { "type": "string" },
+        "issuerId": { "type": "string" },
+        "batchId": { "type": "string" },
+        "holder": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseName": { "type": "string" },
+        "result": { "type": "string" },
+        "issuedAt": { "type": "string" },
+        "expiresAt": { "type": ["string", "null"] },
+        "pdfSha256": { "type": ["string", "null"] }
+      }
+    },
+    "anchor": {
+      "type": ["object", "null"],
+      "required": [
+        "chainId",
+        "registryAddress",
+        "rpcUrl",
+        "merkleRoot",
+        "leaf",
+        "publishedBy",
+        "publishedAt",
+        "revokedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chainId": { "type": "integer", "minimum": 1 },
+        "registryAddress": { "type": "string" },
+        "rpcUrl": { "type": "string" },
+        "merkleRoot": { "type": "string" },
+        "leaf": { "type": "string" },
+        "publishedBy": { "type": ["string", "null"] },
+        "publishedAt": { "type": ["string", "null"] },
+        "revokedAt": { "type": ["string", "null"] }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "items": {
+        "type": "object",
+        "required": ["step", "key", "label", "status", "detail"],
+        "additionalProperties": false,
+        "properties": {
+          "step": { "type": "integer", "minimum": 1, "maximum": 11 },
+          "key": {
+            "type": "string",
+            "enum": [
+              "json_structure",
+              "schema_limits",
+              "trusted_config",
+              "canonical_digest",
+              "leaf_recomputation",
+              "merkle_proof",
+              "on_chain_root",
+              "issuer_batch_match",
+              "expiry",
+              "revocation",
+              "pdf_sha256"
+            ]
+          },
+          "label": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["PASS", "FAIL", "UNAVAILABLE", "SKIPPED"]
+          },
+          "detail": { "type": "string" },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  }
+}

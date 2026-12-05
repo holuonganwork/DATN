@@ -1,0 +1,27 @@
+{
+  "payload": {
+    "credentialId": "cred_fix_001",
+    "issuerId": "org_fixture_uet",
+    "holder": "Nguyễn Thị Minh Hương",
+    "courseId": "crs_fix_bc101",
+    "courseName": "Kỹ thuật Blockchain & Hợp đồng thông minh",
+    "result": "Xuất sắc (9.4/10)",
+    "issuedAt": "2026-12-01T09:00:00Z",
+    "expiresAt": "2030-12-01T09:00:00Z",
+    "nonce": "0x1122334455667788",
+    "pdfSha256": "0x034360b8929e7273d543cf892ed752d6f6add7cf407ab271cbdd5a6d290fe5a0"
+  },
+  "anchor": {
+    "chainId": 31337,
+    "registryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "batchId": "bat_fixture_2026_01",
+    "issuerId": "org_fixture_uet"
+  },
+  "proof": {
+    "leaf": "0x79a501c6669415d6210fb3b388b35448c2d21bbdeed1f26ed29e04263081948d",
+    "path": [
+      "0x79a501c6669415d6210fb3b388b35448c2d21bbdeed1f26ed29e04263081948d"
+    ],
+    "root": "0xce06ee4202c6d3d21b6f85bec1fe8089b8255cded9b7d42272bb6bb99e5ffbf0"
+  }
+}

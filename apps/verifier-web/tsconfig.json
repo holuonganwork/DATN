@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@certchain/verifier-sdk": ["../../packages/verifier-sdk/src/index.ts"],
+      "@certchain/credential-core": ["../../packages/credential-core/src/index.ts"],
+      "@certchain/blockchain": ["../../packages/blockchain/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}
