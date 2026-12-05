@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   BatchStatus,
@@ -9,9 +9,8 @@ import {
   Prisma,
   Role,
 } from "@prisma/client";
-import { ulid } from "ulid";
 import {
-  BlockchainGateway,
+  BlockchainTxVerifier,
   DecodedChainEvent,
   VerifySubmissionResult,
 } from "@certchain/blockchain";
@@ -20,6 +19,7 @@ import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope } from "../../common/auth/org-scope";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -72,7 +72,10 @@ export class ChainSubmissionsService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppEnv, true>,
     private readonly auditService: AuditService,
-    @Inject(BLOCKCHAIN_GATEWAY) private readonly gateway: BlockchainGateway,
+    @Inject(BLOCKCHAIN_GATEWAY) private readonly gateway: BlockchainTxVerifier,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async findOne(user: AuthenticatedUser, id: string): Promise<BlockchainTransactionResponse> {
@@ -498,7 +501,7 @@ export class ChainSubmissionsService {
           processedAt,
         },
         create: {
-          id: `cev_${ulid().toLowerCase()}`,
+          id: this.idGenerator.next("cev"),
           chainId: ev.chainId,
           contractAddress: ev.contractAddress.toLowerCase(),
           blockNumber: ev.blockNumber,

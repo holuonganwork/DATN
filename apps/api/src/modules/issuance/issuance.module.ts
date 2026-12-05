@@ -1,9 +1,10 @@
-import { Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 import { CLOCK_PORT, SystemClock } from "../../common/clock";
 import { ID_GENERATOR_PORT, UlidGenerator } from "../../common/id-generator";
 import { ISSUANCE_PORT } from "./issuance.port";
 import { OffChainIssuanceAdapter } from "./offchain-issuance.adapter";
 
+@Global()
 @Module({
   providers: [
     { provide: CLOCK_PORT, useClass: SystemClock },

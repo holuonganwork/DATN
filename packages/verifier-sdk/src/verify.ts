@@ -1,4 +1,4 @@
-import { EvmBlockchainGateway, type BlockchainGateway } from "@certchain/blockchain";
+import { EvmBlockchainGateway, type BlockchainStateReader } from "@certchain/blockchain";
 import {
   computeLeafHash,
   computePayloadDigest,
@@ -177,7 +177,7 @@ function isChainMismatchError(error: unknown): boolean {
   return message.includes("CHAIN_MISMATCH");
 }
 
-function defaultGatewayFactory(chain: TrustedChainConfig): BlockchainGateway {
+function defaultGatewayFactory(chain: TrustedChainConfig): BlockchainStateReader {
   return new EvmBlockchainGateway({
     rpcUrl: chain.rpcUrl,
     timeoutMs: chain.timeoutMs ?? 10000,

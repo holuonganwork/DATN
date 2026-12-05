@@ -1,10 +1,10 @@
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { Prisma, Role, User } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
-import { ulid } from "ulid";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -42,6 +42,9 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async create(
@@ -59,7 +62,7 @@ export class UsersService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const userId = `usr_${ulid().toLowerCase()}`;
+    const userId = this.idGenerator.next("usr");
 
     const created = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({

@@ -1,4 +1,4 @@
-import type { BlockchainGateway } from "@certchain/blockchain";
+import type { BlockchainStateReader } from "@certchain/blockchain";
 
 export interface TrustedChainConfig {
   chainId: number;
@@ -80,5 +80,5 @@ export interface VerifyCredentialOptions {
   pdfBytes?: Uint8Array;
   now?: Date;
   maxPackageBytes?: number;
-  gatewayFactory?: (chain: TrustedChainConfig) => BlockchainGateway;
+  gatewayFactory?: (chain: TrustedChainConfig) => BlockchainStateReader;
 }

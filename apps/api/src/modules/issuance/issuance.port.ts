@@ -21,7 +21,7 @@ export interface IssuanceReceipt {
   status: "CONFIRMED" | "FAILED";
   reference: string;
   confirmedAt: Date;
-  mode: "OFF_CHAIN";
+  mode: "OFF_CHAIN" | "MOCK" | "EVM";
   failureCode?: string;
 }
 

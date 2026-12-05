@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   IssuerWallet,
@@ -8,7 +8,6 @@ import {
   Prisma,
   Role,
 } from "@prisma/client";
-import { ulid } from "ulid";
 import {
   encodeAuthorizeIssuerWalletCalldata,
   encodeRegisterIssuerCalldata,
@@ -20,6 +19,7 @@ import { assertOrgScope } from "../../common/auth/org-scope";
 import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
 import { AppEnv } from "../../config/env.schema";
@@ -94,6 +94,9 @@ export class OrganizationsService {
     private readonly config: ConfigService<AppEnv, true>,
     private readonly auditService: AuditService,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async create(
@@ -118,7 +121,7 @@ export class OrganizationsService {
     const created = await this.prisma.$transaction(async (tx) => {
       const org = await tx.organization.create({
         data: {
-          id: `org_${ulid().toLowerCase()}`,
+          id: this.idGenerator.next("org"),
           code,
           legalName,
           displayName,
@@ -391,7 +394,7 @@ export class OrganizationsService {
           })
         : await tx.issuerWallet.create({
             data: {
-              id: `wal_${ulid().toLowerCase()}`,
+              id: this.idGenerator.next("wal"),
               organizationId,
               chainId,
               address: walletAddress,
