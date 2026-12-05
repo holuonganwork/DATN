@@ -17,13 +17,13 @@ import {
   Prisma,
   Role,
 } from "@prisma/client";
-import { ulid } from "ulid";
-import { BlockchainGateway, encodeRevokeCredentialCalldata } from "@certchain/blockchain";
+import { BlockchainWalletReader, encodeRevokeCredentialCalldata } from "@certchain/blockchain";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope } from "../../common/auth/org-scope";
 import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { IdempotencyService } from "../../common/idempotency/idempotency.service";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
@@ -138,7 +138,12 @@ export class CredentialsService {
     private readonly idempotencyService: IdempotencyService,
     @Inject(ISSUANCE_PORT) private readonly issuancePort: IssuancePort,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
-    @Optional() @Inject(BLOCKCHAIN_GATEWAY) private readonly blockchainGateway?: BlockchainGateway,
+    @Optional()
+    @Inject(BLOCKCHAIN_GATEWAY)
+    private readonly blockchainGateway?: BlockchainWalletReader,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async findAll(
@@ -472,7 +477,7 @@ export class CredentialsService {
 
         const btx = await tx.blockchainTransaction.create({
           data: {
-            id: `btx_${ulid().toLowerCase()}`,
+            id: this.idGenerator.next("btx"),
             operation: BlockchainOperation.REVOKE_CREDENTIAL,
             chainId: cred.batch.anchorChainId,
             registryAddress: cred.batch.anchorRegistryAddress,
@@ -620,10 +625,10 @@ export class CredentialsService {
           this.config.get("ANCHOR_REGISTRY_ADDRESS", { infer: true }),
         );
         const holderName = cleanHolder ?? source.batchEntry.holderNameSnapshot;
-        const newBatchId = `bat_${ulid().toLowerCase()}`;
+        const newBatchId = this.idGenerator.next("bat");
         const newBatchCode = `BATCH-R-${newBatchId.slice(-6).toUpperCase()}`;
-        const newEntryId = `ent_${ulid().toLowerCase()}`;
-        const newCredId = `cred_${ulid().toLowerCase()}`;
+        const newEntryId = this.idGenerator.next("ent");
+        const newCredId = this.idGenerator.next("cred");
         const newCredCode = await this.allocateUniqueCredentialCode(tx);
         const nonce = `n_${randomBytes(8).toString("hex")}`;
 
@@ -765,6 +770,6 @@ export class CredentialsService {
         return candidate;
       }
     }
-    return `CERT-${ulid().slice(-8).toUpperCase()}`;
+    return `CERT-${this.idGenerator.next("cred").slice(-8).toUpperCase()}`;
   }
 }

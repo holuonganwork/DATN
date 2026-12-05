@@ -1,10 +1,10 @@
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { Course, CourseStatus, OrganizationStatus, Prisma, Role } from "@prisma/client";
-import { ulid } from "ulid";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope, resolveActorOrganizationId } from "../../common/auth/org-scope";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -46,6 +46,9 @@ export class CoursesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async create(
@@ -82,7 +85,7 @@ export class CoursesService {
     const created = await this.prisma.$transaction(async (tx) => {
       const course = await tx.course.create({
         data: {
-          id: `crs_${ulid().toLowerCase()}`,
+          id: this.idGenerator.next("crs"),
           organizationId,
           code,
           name: normalizeText(dto.name),

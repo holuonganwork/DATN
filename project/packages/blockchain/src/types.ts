@@ -47,8 +47,7 @@ export interface VerifySubmissionResult {
   events: DecodedChainEvent[];
 }
 
-export interface BlockchainGateway {
-  readonly mode: "MOCK" | "EVM";
+export interface BlockchainWalletReader {
   isAuthorizedWallet(
     chainId: number,
     registryAddress: string,
@@ -60,6 +59,10 @@ export interface BlockchainGateway {
     registryAddress: string,
     issuerId: string,
   ): Promise<string | null>;
+}
+
+export interface BlockchainStateReader {
+  readonly mode: "MOCK" | "EVM";
   getOnChainBatch(
     chainId: number,
     registryAddress: string,
@@ -71,5 +74,14 @@ export interface BlockchainGateway {
     batchId: string,
     leaf: string,
   ): Promise<OnChainRevocationState>;
+}
+
+export interface BlockchainTxVerifier {
+  readonly mode: "MOCK" | "EVM";
   verifyTransactionSubmission(input: VerifySubmissionInput): Promise<VerifySubmissionResult>;
 }
+
+export interface BlockchainGateway
+  extends BlockchainWalletReader,
+    BlockchainStateReader,
+    BlockchainTxVerifier {}

@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { MockBlockchainGateway, type BlockchainGateway } from "@certchain/blockchain";
+import {
+  MockBlockchainGateway,
+  type BlockchainGateway,
+  type BlockchainStateReader,
+} from "@certchain/blockchain";
 import {
   parseTrustConfig,
   verifyCredentialPackage,
@@ -312,4 +316,37 @@ test("13. Invalid JSON syntax or payload > 64KB fails cleanly", async () => {
   });
   assert.equal(oversized.status, "INVALID");
   assert.equal(oversized.checks.find((c) => c.key === "schema_limits")?.status, "FAIL");
+});
+
+test("14. Works with a minimal BlockchainStateReader (ISP) without wallet or tx methods", async () => {
+  const pkg = readFixtureJson<{
+    anchor: { issuerId: string; batchId: string };
+    proof: { root: string };
+  }>("valid-package.json");
+
+  const minimalStateReader: BlockchainStateReader = {
+    mode: "MOCK",
+    getOnChainBatch: async (_chainId, _registry, batchId) => ({
+      exists: true,
+      batchId,
+      issuerId: pkg.anchor.issuerId,
+      merkleRoot: pkg.proof.root,
+      publishedBy: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      publishedAt: 1796000000,
+    }),
+    isLeafRevoked: async () => ({
+      revoked: false,
+      revokedAt: 0,
+    }),
+  };
+
+  const report = await verifyCredentialPackage({
+    packageInput: pkg,
+    trustConfig: createTrustConfig(),
+    now: new Date("2026-12-10T00:00:00Z"),
+    gatewayFactory: () => minimalStateReader,
+  });
+
+  assert.equal(report.status, "VALID");
+  assert.equal(report.verdictGroup, "VALID");
 });

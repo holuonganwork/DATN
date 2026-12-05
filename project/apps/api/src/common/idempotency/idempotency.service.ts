@@ -1,15 +1,20 @@
 import { createHash } from "node:crypto";
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import canonicalize from "canonicalize";
-import { ulid } from "ulid";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AppError } from "../errors/app-error";
 import { ERROR_CODES } from "../errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../id-generator";
 
 @Injectable()
 export class IdempotencyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
+  ) {}
 
   async executeInTransaction<T>(params: {
     organizationId: string;
@@ -83,7 +88,7 @@ export class IdempotencyService {
 
         await tx.idempotencyRecord.create({
           data: {
-            id: `idem_${ulid().toLowerCase()}`,
+            id: this.idGenerator.next("idem"),
             scope: scopedScope,
             key,
             requestHash,

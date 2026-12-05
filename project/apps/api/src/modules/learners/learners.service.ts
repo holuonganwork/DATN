@@ -1,10 +1,10 @@
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { Learner, OrganizationStatus, Prisma, Role } from "@prisma/client";
-import { ulid } from "ulid";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope, resolveActorOrganizationId } from "../../common/auth/org-scope";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { parseTabularImportInput, pickField } from "../../common/import/tabular-import.parser";
 import { PaginationQueryDto } from "../../common/pagination.dto";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
@@ -41,6 +41,9 @@ export class LearnersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
   ) {}
 
   async create(
@@ -76,7 +79,7 @@ export class LearnersService {
     const created = await this.prisma.$transaction(async (tx) => {
       const learner = await tx.learner.create({
         data: {
-          id: `lrn_${ulid().toLowerCase()}`,
+          id: this.idGenerator.next("lrn"),
           organizationId,
           subjectRef,
           displayName: normalizeText(dto.displayName),
@@ -310,7 +313,7 @@ export class LearnersService {
     }
 
     const createdRows = prepared.map((item) => ({
-      id: `lrn_${ulid().toLowerCase()}`,
+      id: this.idGenerator.next("lrn"),
       organizationId,
       subjectRef: item.subjectRef,
       displayName: item.displayName,

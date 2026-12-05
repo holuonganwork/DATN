@@ -1,7 +1,19 @@
 import { ulid } from "ulid";
 
 export type EntityIdPrefix =
-  "org" | "usr" | "crs" | "lrn" | "bat" | "ent" | "cred" | "aud" | "idem" | "corr";
+  | "org"
+  | "usr"
+  | "crs"
+  | "lrn"
+  | "bat"
+  | "ent"
+  | "cred"
+  | "aud"
+  | "idem"
+  | "corr"
+  | "btx"
+  | "cev"
+  | "wal";
 
 export interface IdGenerator {
   next(prefix: EntityIdPrefix): string;

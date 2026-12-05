@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "T-041",
+  "title": "Tái cấu trúc mã nguồn theo nguyên lý SOLID (Backend + Frontend)",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Cải thiện tuân thủ SOLID (SRP, ISP, DIP, LSP) tại @certchain/blockchain, @certchain/verifier-sdk, apps/api và apps/web mà giữ nguyên 100% hành vi, API contract, DB schema và giao diện Web.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/quality-gates.md",
+    "project/docs/adr/0002-modular-monolith-and-blockchain-gateway.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/packages/blockchain/",
+      "project/packages/verifier-sdk/",
+      "project/apps/api/",
+      "project/apps/web/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-041-solid-refactoring.md",
+      "harness/tasks/ready/T-041-solid-refactoring.json",
+      "harness/tasks/done/T-041-solid-refactoring.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-005",
+    "T-006",
+    "T-007",
+    "T-040"
+  ],
+  "preconditions": [
+    "5 quyết định GRILL (Q1-Q5) đã được người dùng phê duyệt và ghi tại harness/tasks/inbox/T-041-solid-refactoring.md."
+  ],
+  "implementation_notes": [
+    "Phân tách BlockchainGateway thành BlockchainWalletReader, BlockchainStateReader, BlockchainTxVerifier và giữ BlockchainGateway extends cả 3 để tương thích ngược.",
+    "Chuyển BatchesService thành facade mỏng ủy quyền sang BatchEntriesService, BatchLifecycleService, BatchPublishService và batch.mapper.ts.",
+    "Chuẩn hóa ID_GENERATOR_PORT thay ulid() trực tiếp và giữ constructor default new UlidGenerator() cho các unit test.",
+    "Tách state và luồng xử lý khỏi App.tsx sang custom hooks trong project/apps/web/src/hooks/."
+  ],
+  "checklist": [
+    "Phân tách BlockchainGateway trong packages/blockchain/src/types.ts và cập nhật verifier-sdk + API services.",
+    "Bổ sung unit test chứng minh verifyCredentialPackage hoạt động với BlockchainStateReader tối giản.",
+    "Đưa ID_GENERATOR_PORT vào sử dụng thống nhất trong apps/api và nới kiểu IssuanceReceipt.mode.",
+    "Tách BatchesService thành BatchEntriesService, BatchLifecycleService, BatchPublishService và batch.mapper.ts.",
+    "Tách custom hooks khỏi App.tsx sang project/apps/web/src/hooks/.",
+    "Chạy toàn bộ format:check, lint, typecheck, unit tests, validate-web, build và git diff --check."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "BlockchainGateway được tách thành 3 interface chuyên biệt; VerificationService và @certchain/verifier-sdk chỉ phụ thuộc BlockchainStateReader; unit test xác minh hoạt động với BlockchainStateReader tối giản.",
+      "verification": "Build @certchain/blockchain và chạy unit tests tại @certchain/verifier-sdk + apps/api."
+    },
+    {
+      "id": "AC-2",
+      "description": "Các service trong apps/api dùng ID_GENERATOR_PORT thay cho ulid() trực tiếp (ngoại trừ common/id-generator.ts) và IssuanceReceipt.mode hỗ trợ OFF_CHAIN | MOCK | EVM.",
+      "verification": "Unit test IdempotencyService với mock IdGenerator, lint, typecheck và unit tests của apps/api."
+    },
+    {
+      "id": "AC-3",
+      "description": "BatchesService được tách theo SRP thành các sub-service và giữ facade tương thích ngược; App.tsx được tách state/logic sang custom hooks mà vẫn đạt validate-web và build.",
+      "verification": "Unit tests + build của apps/api và validate-web.mjs + build của apps/web."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "blockchain-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/packages/blockchain",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-sdk-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/packages/verifier-sdk",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-sdk-test",
+      "command": "npm.cmd test",
+      "cwd": "project/packages/verifier-sdk",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "verifier-sdk-test",
+      "command": "npm.cmd test",
+      "cwd": "project/packages/verifier-sdk",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Tái cấu trúc ISP/DIP/LSP/SRP trong packages/blockchain, packages/verifier-sdk, apps/api và apps/web",
+    "Báo cáo và bằng chứng harness cho T-041"
+  ],
+  "out_of_scope": [
+    "Thay đổi REST API contract, DB schema hoặc Smart Contract",
+    "Thêm Repository abstraction bọc PrismaService",
+    "Thay đổi giao diện UI hoặc CSS"
+  ],
+  "risks": [
+    "Thứ tự build monorepo: phải build @certchain/blockchain trước để cập nhật dist/*.d.ts cho các workspace phụ thuộc."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-041-solid-refactoring.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-05T08:02:41.502Z"
+}

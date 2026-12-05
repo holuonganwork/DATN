@@ -1,7 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { Prisma, Role } from "@prisma/client";
-import { ulid } from "ulid";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
+import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
 import { PaginatedPayload } from "../../common/response-envelope.interceptor";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditQueryDto } from "./dto/audit-query.dto";
@@ -65,14 +65,19 @@ export interface AuditEventResponse {
 
 @Injectable()
 export class AuditService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(ID_GENERATOR_PORT)
+    private readonly idGenerator: IdGenerator = new UlidGenerator(),
+  ) {}
 
   async record(tx: Prisma.TransactionClient, input: RecordAuditInput): Promise<void> {
     const metadataRedacted = redactMetadataValue(input.metadata ?? {}) as Prisma.InputJsonValue;
 
     await tx.auditLog.create({
       data: {
-        id: `aud_${ulid().toLowerCase()}`,
+        id: this.idGenerator.next("aud"),
         actorUserId: input.actorUserId ?? null,
         actorRole: input.actorRole ?? null,
         actorName: input.actorName ?? null,

@@ -1,0 +1,37 @@
+{
+  "task_id": "T-041",
+  "run_id": "20261205075003-98b64ea5",
+  "status": "passed",
+  "solid_improvements": [
+    "isp_split_blockchain_gateway_into_wallet_state_tx_interfaces",
+    "dip_standardize_id_generator_port_and_global_issuance_module",
+    "lsp_widen_issuance_receipt_mode",
+    "srp_split_batches_service_into_mapper_entries_lifecycle_publish_facade",
+    "srp_extract_web_custom_hooks_from_app_tsx"
+  ],
+  "verifier_sdk_tests": {
+    "command": "npm.cmd test",
+    "passed": 14,
+    "total": 14,
+    "new_test": "minimal_blockchain_state_reader_isp"
+  },
+  "api_unit_tests": {
+    "command": "npm.cmd test",
+    "suites": 9,
+    "tests": 46,
+    "passed": true,
+    "new_test": "idempotency_service_uses_injected_id_generator_dip"
+  },
+  "api_e2e_tests": {
+    "command": "npm.cmd run test:e2e",
+    "database": "certchain_test",
+    "suites": 3,
+    "tests": 20,
+    "passed": true
+  },
+  "web_checks": {
+    "validate_web": "passed",
+    "build": "passed"
+  },
+  "diff_check": "passed"
+}

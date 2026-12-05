@@ -2,7 +2,7 @@ import { HttpStatus, Inject, Injectable, Logger, Optional } from "@nestjs/common
 import { ConfigService } from "@nestjs/config";
 import { BatchStatus, CredentialStatus } from "@prisma/client";
 import { z } from "zod";
-import { BlockchainGateway } from "@certchain/blockchain";
+import { BlockchainStateReader } from "@certchain/blockchain";
 import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
@@ -84,7 +84,9 @@ export class VerificationService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppEnv, true>,
     @Inject(CLOCK_PORT) private readonly clock: Clock,
-    @Optional() @Inject(BLOCKCHAIN_GATEWAY) private readonly blockchainGateway?: BlockchainGateway,
+    @Optional()
+    @Inject(BLOCKCHAIN_GATEWAY)
+    private readonly blockchainGateway?: BlockchainStateReader,
   ) {}
 
   async verifyByCode(code: string) {
