@@ -1,0 +1,43 @@
+{
+  "task_id": "T-007",
+  "run_id": "20261204190015-6f9ed59c",
+  "status": "passed",
+  "deliverables": {
+    "verifier_sdk": "project/packages/verifier-sdk",
+    "verifier_cli": "project/apps/verifier-cli",
+    "verifier_web": "project/apps/verifier-web",
+    "result_schema": "project/packages/verifier-sdk/verification-result.schema.json",
+    "fixtures_dir": "project/packages/verifier-sdk/fixtures"
+  },
+  "checks": {
+    "credential_core_regression": {
+      "command": "npm.cmd test -- src/modules/credential-core/credential-core.spec.ts",
+      "passed": 12,
+      "total": 12
+    },
+    "verifier_sdk_tests": {
+      "command": "npm.cmd test --workspace @certchain/verifier-sdk",
+      "passed": 13,
+      "total": 13
+    },
+    "verifier_cli_tests": {
+      "command": "npm.cmd test --workspace @certchain/verifier-cli",
+      "passed": 4,
+      "total": 4
+    },
+    "live_anvil_independent_e2e": {
+      "command": "node scripts/verify-independent-anvil.mjs",
+      "backend_api_running": false,
+      "verified_cli_and_web": true,
+      "scenarios": [
+        "valid_with_pdf",
+        "reordered_json_and_nfd_vietnamese",
+        "tampered_pdf",
+        "revoked_on_chain",
+        "wrong_chain_id",
+        "unreachable_rpc_incomplete"
+      ]
+    },
+    "verifier_web_build": "npm.cmd run build (tsc --noEmit && vite build)"
+  }
+}

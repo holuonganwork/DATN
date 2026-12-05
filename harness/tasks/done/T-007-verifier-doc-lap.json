@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "T-007",
+  "title": "Verifier độc lập",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Xây dựng bộ xác minh độc lập hoàn toàn với Backend API gồm @certchain/verifier-sdk, @certchain/verifier-cli, verifier-web tĩnh (React + Vite), JSON schema kết quả, bộ fixture chuẩn và kiểm thử trực tiếp qua EVM RPC (Anvil).",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-007-verifier-doc-lap.json",
+      "harness/tasks/done/T-007-verifier-doc-lap.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-006"
+  ],
+  "preconditions": [
+    "Task T-006 đã hoàn thành."
+  ],
+  "implementation_notes": [
+    "verifier-sdk dùng @certchain/credential-core (đã loại bỏ node:crypto để chạy cả Node và trình duyệt) và @certchain/blockchain (EvmBlockchainGateway qua viem).",
+    "verifier-cli và verifier-web xác minh đủ 11 bước trực tiếp qua EVM RPC, không gọi Backend API nội bộ và tuyệt đối không chuyển INCOMPLETE thành VALID."
+  ],
+  "checklist": [
+    "Loại bỏ node:crypto trong @certchain/credential-core để tương thích trình duyệt.",
+    "Tạo verifier-sdk dùng @certchain/credential-core và viem.",
+    "Tạo CLI nhận file JSON và tùy chọn PDF.",
+    "Tạo verifier-web độc lập tách biệt hoàn toàn với apps/web và apps/api.",
+    "Cho verifier đọc RPC trực tiếp và kiểm tra trusted chain + registry.",
+    "Kiểm tra issuer, batch, root, Merkle proof, expiresAt, revoked và hash PDF.",
+    "Hiển thị báo cáo từng bước và xuất verification-result.schema.json.",
+    "Kiểm thử JSON đổi thứ tự thuộc tính, tên tiếng Việt NFC/NFD, proof sai, batch khác, sai mạng, RPC timeout và khi Backend API dừng hoàn toàn."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "CLI và Verifier Web xác minh được một gói hợp lệ chỉ bằng JSON, cấu hình tin cậy và RPC; phát hiện được sửa payload/PDF/proof/batch/revoked/expired; trả INCOMPLETE khi không đọc được trạng thái bắt buộc và chạy thành công khi API backend dừng.",
+      "verification": "Unit tests verifier-sdk, verifier-cli, credential-core regression và live Anvil E2E (CLI + Verifier Web)."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "credential-core-build",
+      "command": "npm.cmd run build --workspace @certchain/credential-core",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-sdk-build",
+      "command": "npm.cmd run build --workspace @certchain/verifier-sdk",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-cli-build",
+      "command": "npm.cmd run build --workspace @certchain/verifier-cli",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/verifier-web",
+      "timeout_ms": 120000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "credential-core-regression",
+      "command": "npm.cmd test -- src/modules/credential-core/credential-core.spec.ts",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "verifier-sdk-tests",
+      "command": "npm.cmd test --workspace @certchain/verifier-sdk",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-cli-tests",
+      "command": "npm.cmd test --workspace @certchain/verifier-cli",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "verifier-live-anvil-e2e",
+      "command": "node scripts/verify-independent-anvil.mjs",
+      "cwd": "project/apps/verifier-cli",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "verifier-web-build-check",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/verifier-web",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "@certchain/verifier-sdk",
+    "@certchain/verifier-cli",
+    "apps/verifier-web độc lập",
+    "verification-result.schema.json",
+    "Bộ fixture hợp lệ và không hợp lệ"
+  ],
+  "out_of_scope": [
+    "Thay đổi smart contract CertChainRegistry.sol",
+    "Worker/indexer nền (thuộc T-008)"
+  ],
+  "risks": [
+    "Trình duyệt kết nối trực tiếp RPC yêu cầu RPC endpoint cho phép CORS (Anvil mặc định hỗ trợ).",
+    "Nếu dùng RPC ngoài hoặc mạng chậm, verifier phải giữ nguyên trạng thái INCOMPLETE thay vì kết luận VALID."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/07-verifier-doc-lap.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 5–7",
+  "completed_at": "2026-12-04T19:10:15.726Z"
+}

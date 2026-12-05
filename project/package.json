@@ -1,5 +1,11 @@
 {
   "name": "certificate-project",
   "private": true,
-  "workspaces": ["packages/credential-core", "packages/blockchain", "apps/api"]
+  "workspaces": [
+    "packages/credential-core",
+    "packages/blockchain",
+    "packages/verifier-sdk",
+    "apps/verifier-cli",
+    "apps/api"
+  ]
 }
