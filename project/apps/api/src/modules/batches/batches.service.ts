@@ -199,6 +199,16 @@ export class BatchesService {
     return this.entriesService.removeEntry(actor, batchId, entryId, correlationId);
   }
 
+  uploadEntryPdf(
+    actor: AuthenticatedUser,
+    batchId: string,
+    entryId: string,
+    body: { fileName?: string; pdfBase64?: string },
+    correlationId: string,
+  ): Promise<BatchResponse> {
+    return this.entriesService.uploadEntryPdf(actor, batchId, entryId, body, correlationId);
+  }
+
   validate(
     actor: AuthenticatedUser,
     batchId: string,

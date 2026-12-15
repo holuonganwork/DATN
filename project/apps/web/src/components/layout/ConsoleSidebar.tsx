@@ -66,6 +66,10 @@ export function ConsoleSidebar({
     canAccessConsolePage(session.role, item.page),
   );
 
+  const holderItems: Array<{ page: ConsolePage; label: string; count?: number }> = (
+    [{ page: "holder" as ConsolePage, label: "Chứng chỉ của tôi", count: orgCredentialsCount }]
+  ).filter((item) => canAccessConsolePage(session.role, item.page));
+
   const homeConsolePage = getDefaultConsolePage(session.role);
 
   return (
@@ -142,6 +146,23 @@ export function ConsoleSidebar({
       </div>
 
       <nav className="sidebar-nav">
+        {holderItems.length > 0 && (
+          <div className="sidebar-nav-group">
+            <span className="sidebar-group-label">CỔNG HỌC VIÊN</span>
+            {holderItems.map((item) => (
+              <button
+                key={item.page}
+                type="button"
+                className={consolePage === item.page ? "sidebar-link active" : "sidebar-link"}
+                onClick={() => onSelectConsolePage(item.page)}
+              >
+                <span>{item.label}</span>
+                {item.count !== undefined && <span className="nav-counter">{item.count}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
         {issuerItems.length > 0 && (
           <div className="sidebar-nav-group">
             <span className="sidebar-group-label">VẬN HÀNH ĐƠN VỊ (ISSUER)</span>

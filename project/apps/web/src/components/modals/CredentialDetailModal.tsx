@@ -1,12 +1,14 @@
-import { credentialStatusLabels, verifyCodeRoute, type Credential } from "../../domain";
-import { formatDateTime, shortHash } from "../../services";
+import { credentialStatusLabels, type Credential } from "../../domain";
+import { buildVerifyUrl, formatDateTime, shortHash } from "../../services";
 import { BrandLogo } from "../ui/BrandLogo";
+import { QrCodeBox } from "../ui/QrCodeBox";
 
 interface CredentialDetailModalProps {
   credential: Credential;
   organizationName: string;
   onClose: () => void;
   onSendToVerify: (credential: Credential) => void;
+  onDownloadPdf: (credential: Credential) => void;
   onDownloadPackage: (credential: Credential) => void;
   onCopyVerifyLink: (code: string) => void;
 }
@@ -16,6 +18,7 @@ export function CredentialDetailModal({
   organizationName,
   onClose,
   onSendToVerify,
+  onDownloadPdf,
   onDownloadPackage,
   onCopyVerifyLink,
 }: CredentialDetailModalProps) {
@@ -88,10 +91,7 @@ export function CredentialDetailModal({
               </div>
             </div>
 
-            <div className="cert-qr-box">
-              <code>{credential.code}</code>
-              <small>Link xác thực: {verifyCodeRoute(credential.code)}</small>
-            </div>
+            <QrCodeBox value={buildVerifyUrl(credential.code)} code={credential.code} />
           </div>
 
           <div className="certificate-sheet-foot">
@@ -117,6 +117,13 @@ export function CredentialDetailModal({
             onClick={() => onCopyVerifyLink(credential.code)}
           >
             Sao chép link xác thực
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onDownloadPdf(credential)}
+          >
+            Tải bản PDF (.pdf)
           </button>
           <button
             type="button"

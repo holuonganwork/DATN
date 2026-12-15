@@ -38,6 +38,7 @@ import {
 } from "./domain";
 import { SystemAdminPortal } from "./features/admin/SystemAdminPortal";
 import { AuditTrailPortal } from "./features/audit/AuditTrailPortal";
+import { HolderPortal } from "./features/holder/HolderPortal";
 import { IssuerPortal } from "./features/issuer/IssuerPortal";
 import {
   useAuthSession,
@@ -635,6 +636,26 @@ export function App() {
               ),
             )}
           />
+          <Route
+            path="my-credentials"
+            element={guardConsolePage(
+              "holder",
+              session ? (
+                <HolderPortal
+                  session={session}
+                  credentials={state.credentials}
+                  organizations={state.organizations}
+                  onOpenCredentialDetail={(credId) => setDetailCredentialId(credId)}
+                  onSelectCredentialForVerify={verifier.selectCredentialForVerify}
+                  onDownloadPdf={(cred) => void verifier.handleDownloadPdf(cred)}
+                  onDownloadPackage={(cred) => void verifier.handleDownloadPackage(cred)}
+                  onCopyVerifyLink={(code) => void verifier.handleCopyVerifyLink(code)}
+                />
+              ) : (
+                emptyOrgCard
+              ),
+            )}
+          />
           <Route path="batches" element={guardConsolePage("batches", renderIssuerPortal("batches"))} />
           <Route
             path="credentials"
@@ -700,6 +721,7 @@ export function App() {
           organizationName={getOrganizationName(detailCredential.organizationId)}
           onClose={() => setDetailCredentialId(null)}
           onSendToVerify={verifier.selectCredentialForVerify}
+          onDownloadPdf={(cred) => void verifier.handleDownloadPdf(cred)}
           onDownloadPackage={(cred) => void verifier.handleDownloadPackage(cred)}
           onCopyVerifyLink={(code) => void verifier.handleCopyVerifyLink(code)}
         />

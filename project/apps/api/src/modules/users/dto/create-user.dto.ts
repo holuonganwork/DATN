@@ -27,4 +27,9 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   organizationId?: string;
+
+  @ApiPropertyOptional({ description: "Bắt buộc khi vai trò là HOLDER" })
+  @IsOptional()
+  @IsString()
+  learnerId?: string;
 }

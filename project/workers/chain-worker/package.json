@@ -1,0 +1,26 @@
+{
+  "name": "@certchain/chain-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone BullMQ worker and EVM event indexer/reconciler for CertChain",
+  "scripts": {
+    "prebuild": "npm run build --workspace @certchain/credential-core && npm run build --workspace @certchain/blockchain",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.json && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@certchain/blockchain": "0.1.0",
+    "@certchain/credential-core": "0.1.0",
+    "@prisma/client": "^6.5.0",
+    "bullmq": "^5.34.0",
+    "ioredis": "^5.4.2",
+    "ulid": "^2.3.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

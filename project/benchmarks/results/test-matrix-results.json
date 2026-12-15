@@ -1,0 +1,181 @@
+{
+  "generatedAt": "2026-12-14T18:20:24.696Z",
+  "chainId": 31337,
+  "registryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+  "totalCases": 17,
+  "passedCases": 17,
+  "falseAccepts": 0,
+  "falsePassOnUnavailable": 0,
+  "cases": [
+    {
+      "id": "CASE-01",
+      "description": "Chứng chỉ hợp lệ kèm tệp PDF gốc (không API server)",
+      "expectedStatus": "VALID",
+      "actualStatus": "VALID",
+      "failedStep": null,
+      "cliExitCode": null,
+      "durationMs": 33.82,
+      "passed": true
+    },
+    {
+      "id": "CASE-02",
+      "description": "Chứng chỉ có expiresAt trong tương lai còn hiệu lực (JSON only)",
+      "expectedStatus": "VALID",
+      "actualStatus": "VALID",
+      "failedStep": null,
+      "cliExitCode": 0,
+      "durationMs": 1316.47,
+      "passed": true
+    },
+    {
+      "id": "CASE-03",
+      "description": "Sửa tên holder trong JSON payload",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 10.05,
+      "passed": true
+    },
+    {
+      "id": "CASE-04",
+      "description": "Sửa kết quả (result) trong JSON payload",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 8.13,
+      "passed": true
+    },
+    {
+      "id": "CASE-05",
+      "description": "Sửa issuedAt trong JSON payload",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 7.69,
+      "passed": true
+    },
+    {
+      "id": "CASE-06",
+      "description": "Sửa pdfSha256 trong JSON payload",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 7.26,
+      "passed": true
+    },
+    {
+      "id": "CASE-07",
+      "description": "Sửa 1 byte tệp PDF gốc khi đối chiếu với gói JSON thật",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "pdf_sha256",
+      "cliExitCode": 1,
+      "durationMs": 1300.82,
+      "passed": true
+    },
+    {
+      "id": "CASE-08",
+      "description": "Gửi tệp PDF của chứng chỉ khác (sai pdf_sha256)",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "pdf_sha256",
+      "cliExitCode": null,
+      "durationMs": 16.35,
+      "passed": true
+    },
+    {
+      "id": "CASE-09",
+      "description": "Sai proof.leaf hoặc proof.path",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 7.31,
+      "passed": true
+    },
+    {
+      "id": "CASE-10",
+      "description": "Sai anchor.batchId không tồn tại trên Smart Contract",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "leaf_recomputation",
+      "cliExitCode": null,
+      "durationMs": 6.93,
+      "passed": true
+    },
+    {
+      "id": "CASE-11",
+      "description": "Sai anchor.registryAddress không thuộc Trust Config",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "trusted_config",
+      "cliExitCode": null,
+      "durationMs": 1.79,
+      "passed": true
+    },
+    {
+      "id": "CASE-12",
+      "description": "Sai anchor.chainId (mạng không tin cậy 999999)",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "trusted_config",
+      "cliExitCode": null,
+      "durationMs": 1.32,
+      "passed": true
+    },
+    {
+      "id": "CASE-13",
+      "description": "Không khớp payload.issuerId và anchor.issuerId",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "schema_limits",
+      "cliExitCode": null,
+      "durationMs": 0.19,
+      "passed": true
+    },
+    {
+      "id": "CASE-14",
+      "description": "Gói JSON thiếu trường bắt buộc / sai schema",
+      "expectedStatus": "INVALID",
+      "actualStatus": "INVALID",
+      "failedStep": "json_structure",
+      "cliExitCode": null,
+      "durationMs": 0.12,
+      "passed": true
+    },
+    {
+      "id": "CASE-15",
+      "description": "Chứng chỉ đã quá hạn hiệu lực (expiresAt < now)",
+      "expectedStatus": "EXPIRED",
+      "actualStatus": "EXPIRED",
+      "failedStep": "expiry",
+      "cliExitCode": null,
+      "durationMs": 8.33,
+      "passed": true
+    },
+    {
+      "id": "CASE-16",
+      "description": "Chứng chỉ bị thu hồi on-chain (revokeCredential)",
+      "expectedStatus": "REVOKED",
+      "actualStatus": "REVOKED",
+      "failedStep": "revocation",
+      "cliExitCode": 1,
+      "durationMs": 1306.07,
+      "passed": true
+    },
+    {
+      "id": "CASE-17",
+      "description": "RPC không khả dụng / timeout trả về INCOMPLETE (CLI exit code 2)",
+      "expectedStatus": "INCOMPLETE",
+      "actualStatus": "INCOMPLETE",
+      "failedStep": "on_chain_root",
+      "cliExitCode": 2,
+      "durationMs": 1376.54,
+      "passed": true
+    }
+  ]
+}

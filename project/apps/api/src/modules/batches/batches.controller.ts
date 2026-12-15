@@ -41,12 +41,14 @@ export class BatchesController {
   }
 
   @Get()
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Danh sách lô chứng chỉ trong phạm vi tổ chức" })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListBatchesQueryDto) {
     return this.batchesService.findAll(user, query);
   }
 
   @Get(":id")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Chi tiết lô chứng chỉ kèm danh sách dòng" })
   getOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.batchesService.findOne(user, id);
@@ -102,6 +104,22 @@ export class BatchesController {
     @CorrelationId() correlationId: string,
   ) {
     return this.batchesService.removeEntry(user, id, entryId, correlationId);
+  }
+
+  @Post(":id/entries/:entryId/pdf")
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER)
+  @ApiOperation({
+    summary: "Tải lên PDF chứng chỉ tùy chỉnh trước khi đóng băng (tối đa 5 MB)",
+  })
+  uploadEntryPdf(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Param("entryId") entryId: string,
+    @Body() body: { fileName?: string; pdfBase64?: string },
+    @CorrelationId() correlationId: string,
+  ) {
+    return this.batchesService.uploadEntryPdf(user, id, entryId, body, correlationId);
   }
 
   @Post(":id/validate")

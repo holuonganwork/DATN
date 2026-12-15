@@ -1,0 +1,196 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-certuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-certchain_prod}
+    volumes:
+      - certchain_prod_pgdata:/var/lib/postgresql/data
+    networks:
+      - certchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - certchain_prod_redis:/data
+    networks:
+      - certchain-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in infra/.env}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      WORKER_HEALTH_URL: ${WORKER_HEALTH_URL:-http://worker:3001/health}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY (>=32 chars) in infra/.env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      AUTH_COOKIE_SAME_SITE: ${AUTH_COOKIE_SAME_SITE:-lax}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      ISSUANCE_MODE: ${ISSUANCE_MODE:-evm}
+      ANCHOR_CHAIN_ID: ${ANCHOR_CHAIN_ID:-84532}
+      ANCHOR_REGISTRY_ADDRESS: ${ANCHOR_REGISTRY_ADDRESS:-0x0000000000000000000000000000000000000000}
+      EVM_RPC_URL: ${EVM_RPC_URL:-}
+      EVM_RPC_TIMEOUT_MS: ${EVM_RPC_TIMEOUT_MS:-10000}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      STORAGE_LOCAL_DIR: ${STORAGE_LOCAL_DIR:-/app/apps/api/storage-data}
+      PUBLIC_VERIFY_BASE_URL: ${PUBLIC_VERIFY_BASE_URL:-http://localhost:8080}
+      SEED_ADMIN_PASS: ${SEED_ADMIN_PASS:-}
+    volumes:
+      - certchain_prod_storage:/app/apps/api/storage-data
+    networks:
+      - certchain-net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  worker:
+    build:
+      context: ..
+      dockerfile: workers/chain-worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in infra/.env}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      ISSUANCE_MODE: ${WORKER_ISSUANCE_MODE:-evm}
+      ANCHOR_CHAIN_ID: ${ANCHOR_CHAIN_ID:-84532}
+      ANCHOR_REGISTRY_ADDRESS: ${ANCHOR_REGISTRY_ADDRESS:-0x0000000000000000000000000000000000000000}
+      EVM_RPC_URL: ${EVM_RPC_URL:-}
+      EVM_RPC_TIMEOUT_MS: ${EVM_RPC_TIMEOUT_MS:-10000}
+      WORKER_HEALTH_PORT: 3001
+      INDEXER_POLL_INTERVAL_MS: ${INDEXER_POLL_INTERVAL_MS:-3000}
+    networks:
+      - certchain-net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /v1
+        VITE_BLOCK_EXPLORER_URL: ${VITE_BLOCK_EXPLORER_URL:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    networks:
+      - certchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  verifier-web:
+    build:
+      context: ..
+      dockerfile: apps/verifier-web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${VERIFIER_PORT:-8081}:80"
+    networks:
+      - certchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  anvil:
+    profiles: ["local-evm"]
+    build:
+      context: ../contracts
+      dockerfile: ../infra/Dockerfile.local-evm
+      target: anvil
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ANVIL_PORT:-8545}:8545"
+    networks:
+      - certchain-net
+    healthcheck:
+      test: ["CMD-SHELL", "cast block-number --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  contract-deployer:
+    profiles: ["local-evm"]
+    build:
+      context: ../contracts
+      dockerfile: ../infra/Dockerfile.local-evm
+      target: deployer
+    restart: "no"
+    depends_on:
+      anvil:
+        condition: service_healthy
+    environment:
+      ANVIL_RPC_URL: http://anvil:8545
+      ANCHOR_REGISTRY_ADDRESS: ${ANCHOR_REGISTRY_ADDRESS:-0x5fbdb2315678afecb367f032d93f642f64180aa3}
+    networks:
+      - certchain-net
+
+networks:
+  certchain-net:
+    driver: bridge
+
+volumes:
+  certchain_prod_pgdata:
+  certchain_prod_redis:
+  certchain_prod_storage:

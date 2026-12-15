@@ -86,6 +86,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       organizationId: user.organizationId,
+      learnerId: user.learnerId ?? null,
     });
 
     return {
@@ -96,6 +97,7 @@ export class AuthService {
         displayName: user.displayName,
         role: user.role,
         organizationId: user.organizationId,
+        learnerId: user.learnerId ?? null,
         organization: user.organization
           ? {
               id: user.organization.id,
@@ -123,6 +125,7 @@ export class AuthService {
       role: user.role,
       status: user.status,
       organizationId: user.organizationId,
+      learnerId: user.learnerId ?? null,
       lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
       organization: user.organization
         ? {

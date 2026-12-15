@@ -35,6 +35,7 @@ import {
   buildMerkleTree,
   computeInputDigest,
   computePayloadDigest,
+  computePdfSha256,
   CredentialAnchor,
   CredentialPackage,
   CredentialPayload,
@@ -44,8 +45,10 @@ import {
   normalizeText,
   toRfc3339UtcSeconds,
 } from "@certchain/credential-core";
+import { renderCertificatePdf } from "@certchain/pdf";
 import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
 import { ISSUANCE_PORT, IssuancePort } from "../issuance/issuance.port";
+import { OBJECT_STORAGE_PORT, ObjectStoragePort } from "../storage/storage.port";
 import { ReissueCredentialDto } from "./dto/reissue-credential.dto";
 import { RevokeCredentialDto } from "./dto/revoke-credential.dto";
 
@@ -144,7 +147,59 @@ export class CredentialsService {
     @Optional()
     @Inject(ID_GENERATOR_PORT)
     private readonly idGenerator: IdGenerator = new UlidGenerator(),
+    @Optional()
+    @Inject(OBJECT_STORAGE_PORT)
+    private readonly storage?: ObjectStoragePort,
   ) {}
+
+  private assertCredentialAccess(user: AuthenticatedUser, cred: CredentialWithRelations): void {
+    if (user.role === Role.HOLDER) {
+      if (
+        !user.learnerId ||
+        cred.learnerId !== user.learnerId ||
+        (user.organizationId && cred.organizationId !== user.organizationId)
+      ) {
+        throw new AppError(
+          HttpStatus.FORBIDDEN,
+          ERROR_CODES.FORBIDDEN,
+          "Học viên chỉ được phép truy cập chứng chỉ của chính mình",
+        );
+      }
+      if (
+        cred.status === CredentialStatus.PREPARED ||
+        cred.batch.status !== BatchStatus.CONFIRMED
+      ) {
+        throw new AppError(
+          HttpStatus.FORBIDDEN,
+          ERROR_CODES.FORBIDDEN,
+          "Chứng chỉ chưa được phát hành công khai cho học viên",
+        );
+      }
+      return;
+    }
+    assertOrgScope(user, cred.organizationId);
+  }
+
+  async findHolderCredentials(user: AuthenticatedUser): Promise<CredentialResponse[]> {
+    if (user.role !== Role.HOLDER || !user.learnerId) {
+      throw new AppError(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        "Tài khoản không gắn với hồ sơ học viên hợp lệ",
+      );
+    }
+    const rows = await this.prisma.credential.findMany({
+      where: {
+        learnerId: user.learnerId,
+        ...(user.organizationId ? { organizationId: user.organizationId } : {}),
+        status: { not: CredentialStatus.PREPARED },
+        batch: { status: BatchStatus.CONFIRMED },
+      },
+      include: CREDENTIAL_INCLUDE,
+      orderBy: { issuedAt: "desc" },
+    });
+    return rows.map(mapCredential);
+  }
 
   async findAll(
     user: AuthenticatedUser,
@@ -193,7 +248,7 @@ export class CredentialsService {
     if (!cred) {
       throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, "Không tìm thấy chứng chỉ");
     }
-    assertOrgScope(user, cred.organizationId);
+    this.assertCredentialAccess(user, cred);
     return mapCredential(cred);
   }
 
@@ -207,7 +262,7 @@ export class CredentialsService {
     if (!cred) {
       throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, "Không tìm thấy chứng chỉ");
     }
-    assertOrgScope(user, cred.organizationId);
+    this.assertCredentialAccess(user, cred);
     if (cred.status === CredentialStatus.PREPARED || cred.batch.status !== BatchStatus.CONFIRMED) {
       throw new AppError(
         HttpStatus.CONFLICT,
@@ -221,7 +276,7 @@ export class CredentialsService {
       ? (cred.batchEntry.proofJson as string[])
       : [];
 
-    return {
+    const pkg: CredentialPackage = {
       payload,
       anchor: {
         chainId: cred.batch.anchorChainId,
@@ -234,6 +289,88 @@ export class CredentialsService {
         path: proofPath,
         root: cred.batch.merkleRoot ?? "",
       },
+    };
+
+    if (this.storage && !cred.packageObjectKey) {
+      const packageKey = `orgs/${cred.organizationId}/batches/${cred.batchId}/${cred.id}.package.json`;
+      await this.storage.putObject(
+        packageKey,
+        Buffer.from(JSON.stringify(pkg, null, 2), "utf8"),
+        "application/json",
+      );
+      await this.prisma.credential.updateMany({
+        where: { id: cred.id, packageObjectKey: null },
+        data: { packageObjectKey: packageKey },
+      });
+    }
+
+    return pkg;
+  }
+
+  async getPdf(
+    user: AuthenticatedUser,
+    idOrCode: string,
+  ): Promise<{ bytes: Buffer; fileName: string; sha256: string }> {
+    const cred = await this.prisma.credential.findFirst({
+      where: {
+        OR: [{ id: idOrCode }, { code: idOrCode.trim().toUpperCase() }],
+      },
+      include: {
+        ...CREDENTIAL_INCLUDE,
+        organization: true,
+      },
+    });
+    if (!cred) {
+      throw new AppError(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, "Không tìm thấy chứng chỉ");
+    }
+    this.assertCredentialAccess(user, cred);
+
+    const objectKey = cred.pdfObjectKey ?? cred.batchEntry.pdfObjectKey;
+    const expectedSha = cred.pdfSha256 ?? cred.batchEntry.pdfSha256;
+    const fileName = cred.batchEntry.pdfFileName ?? `${cred.code}.pdf`;
+
+    let bytes: Buffer;
+    if (objectKey && this.storage) {
+      const obj = await this.storage.getObject(objectKey);
+      bytes = obj.body;
+    } else if (!expectedSha) {
+      const rendered = await renderCertificatePdf({
+        credentialId: cred.id,
+        credentialCode: cred.code,
+        organizationName: cred.organization.displayName,
+        organizationCode: cred.organization.code,
+        holderName: cred.batchEntry.holderNameSnapshot,
+        subjectRef: cred.batchEntry.subjectRefSnapshot,
+        courseName: cred.batchEntry.courseNameSnapshot,
+        courseCode: cred.batch.course.code,
+        result: cred.batchEntry.result,
+        issuedAt: toRfc3339UtcSeconds(cred.issuedAt),
+        expiresAt: cred.expiresAt ? toRfc3339UtcSeconds(cred.expiresAt) : null,
+        verifyBaseUrl:
+          this.config.get("PUBLIC_VERIFY_BASE_URL", { infer: true }) ?? "http://localhost:5173",
+      });
+      bytes = rendered.bytes;
+    } else {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy tệp PDF gốc tương ứng với mã băm đã cam kết",
+      );
+    }
+
+    const actualSha = computePdfSha256(bytes);
+    if (expectedSha && actualSha.toLowerCase() !== expectedSha.toLowerCase()) {
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        "Tệp PDF lưu trữ không khớp mã băm toàn vẹn đã cam kết",
+      );
+    }
+
+    return {
+      bytes,
+      fileName,
+      sha256: expectedSha ?? actualSha,
     };
   }
 
@@ -632,6 +769,32 @@ export class CredentialsService {
         const newCredCode = await this.allocateUniqueCredentialCode(tx);
         const nonce = `n_${randomBytes(8).toString("hex")}`;
 
+        let reissuedPdfFileName: string | null = null;
+        let reissuedPdfObjectKey: string | null = null;
+        let reissuedPdfSha256: string | null = null;
+
+        if (this.storage) {
+          const renderedPdf = await renderCertificatePdf({
+            credentialId: newCredId,
+            credentialCode: newCredCode,
+            organizationName: source.organization.displayName,
+            organizationCode: source.organization.code,
+            holderName,
+            subjectRef: source.batchEntry.subjectRefSnapshot,
+            courseName: source.batch.course.name,
+            courseCode: source.batch.course.code,
+            result: cleanResult,
+            issuedAt: toRfc3339UtcSeconds(issuedAtDate),
+            expiresAt: expiresAtDate ? toRfc3339UtcSeconds(expiresAtDate) : null,
+            verifyBaseUrl:
+              this.config.get("PUBLIC_VERIFY_BASE_URL", { infer: true }) ?? "http://localhost:5173",
+          });
+          reissuedPdfObjectKey = `orgs/${source.organizationId}/batches/${newBatchId}/${newCredId}.pdf`;
+          await this.storage.putObject(reissuedPdfObjectKey, renderedPdf.bytes, "application/pdf");
+          reissuedPdfFileName = renderedPdf.fileName;
+          reissuedPdfSha256 = renderedPdf.sha256;
+        }
+
         const payload = normalizePayload({
           credentialId: newCredId,
           issuerId: source.organizationId,
@@ -642,7 +805,7 @@ export class CredentialsService {
           issuedAt: toRfc3339UtcSeconds(issuedAtDate),
           expiresAt: expiresAtDate ? toRfc3339UtcSeconds(expiresAtDate) : null,
           nonce,
-          pdfSha256: null,
+          pdfSha256: reissuedPdfSha256,
         });
         const payloadDigest = computePayloadDigest(payload);
         const anchor: CredentialAnchor = {
@@ -693,6 +856,7 @@ export class CredentialsService {
             batchId: newBatchId,
             learnerId: source.learnerId,
             credentialId: newCredId,
+            credentialCode: newCredCode,
             subjectRefSnapshot: source.batchEntry.subjectRefSnapshot,
             holderNameSnapshot: holderName,
             courseNameSnapshot: source.batch.course.name,
@@ -700,8 +864,9 @@ export class CredentialsService {
             issuedAt: issuedAtDate,
             expiresAt: expiresAtDate,
             nonce,
-            pdfFileName: null,
-            pdfSha256: null,
+            pdfFileName: reissuedPdfFileName,
+            pdfObjectKey: reissuedPdfObjectKey,
+            pdfSha256: reissuedPdfSha256,
             validationStatus: EntryValidationStatus.VALID,
             validationErrors: [],
             payloadJson: payload as unknown as Prisma.InputJsonValue,
@@ -729,7 +894,8 @@ export class CredentialsService {
             status: CredentialStatus.ISSUED,
             payloadDigest,
             leaf,
-            pdfSha256: null,
+            pdfSha256: reissuedPdfSha256,
+            pdfObjectKey: reissuedPdfObjectKey,
             issuedAt: issuedAtDate,
             expiresAt: expiresAtDate,
             reissuedFromId: source.id,

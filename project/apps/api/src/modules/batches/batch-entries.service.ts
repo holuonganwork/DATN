@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import { BatchStatus, EntryValidationStatus, Prisma } from "@prisma/client";
-import { normalizeText } from "@certchain/credential-core";
+import { computePdfSha256, normalizeText } from "@certchain/credential-core";
 import { AuthenticatedUser } from "../../common/auth/auth-user.interface";
 import { assertOrgScope } from "../../common/auth/org-scope";
 import { AppError } from "../../common/errors/app-error";
@@ -11,6 +11,7 @@ import { parseTabularImportInput, pickField } from "../../common/import/tabular-
 import { parseStrictIsoDate } from "../../common/validators/strict-iso-date.validator";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { OBJECT_STORAGE_PORT, ObjectStoragePort } from "../storage/storage.port";
 import { BatchResponse, mapBatch, runPolicy } from "./batch.mapper";
 import { assertBatchEditable } from "./batch.policy";
 import { UpdateBatchEntryDto } from "./dto/update-batch-entry.dto";
@@ -24,6 +25,9 @@ export class BatchEntriesService {
     @Optional()
     @Inject(ID_GENERATOR_PORT)
     private readonly idGenerator: IdGenerator = new UlidGenerator(),
+    @Optional()
+    @Inject(OBJECT_STORAGE_PORT)
+    private readonly storage?: ObjectStoragePort,
   ) {}
 
   async importEntries(
@@ -290,6 +294,7 @@ export class BatchEntriesService {
       expiresAt: item.expiresAt,
       nonce: `n_${randomBytes(8).toString("hex")}`,
       pdfFileName: null,
+      pdfObjectKey: null,
       pdfSha256: null,
       validationStatus: EntryValidationStatus.PENDING,
       validationErrors: [],
@@ -457,6 +462,7 @@ export class BatchEntriesService {
           expiresAt: dto.expiresAt ? parseStrictIsoDate(dto.expiresAt) : null,
           nonce,
           pdfFileName: null,
+          pdfObjectKey: null,
           pdfSha256: null,
           validationStatus: EntryValidationStatus.PENDING,
           validationErrors: [],
@@ -551,6 +557,9 @@ export class BatchEntriesService {
           ...(dto.expiresAt !== undefined
             ? { expiresAt: dto.expiresAt === null ? null : parseStrictIsoDate(dto.expiresAt) }
             : {}),
+          pdfFileName: null,
+          pdfObjectKey: null,
+          pdfSha256: null,
           validationStatus: EntryValidationStatus.PENDING,
           validationErrors: [],
           payloadJson: Prisma.DbNull,
@@ -656,6 +665,134 @@ export class BatchEntriesService {
         correlationId,
         detail: `Xóa dòng ${entryId} khỏi lô ${batch.code}`,
         metadata: { batchCode: batch.code, entryId },
+      });
+
+      return saved;
+    });
+
+    return mapBatch(updatedBatch, updatedBatch.entries);
+  }
+
+  async uploadEntryPdf(
+    actor: AuthenticatedUser,
+    batchId: string,
+    entryId: string,
+    body: { fileName?: string; pdfBase64?: string },
+    correlationId: string,
+  ): Promise<BatchResponse> {
+    const batch = await this.prisma.batch.findUnique({ where: { id: batchId } });
+    if (!batch) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy lô chứng chỉ",
+      );
+    }
+    assertOrgScope(actor, batch.organizationId);
+    runPolicy(() => assertBatchEditable(batch.status));
+
+    const entry = await this.prisma.batchEntry.findUnique({ where: { id: entryId } });
+    if (!entry || entry.batchId !== batchId) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy dòng chứng chỉ",
+      );
+    }
+
+    if (!body?.pdfBase64 || typeof body.pdfBase64 !== "string") {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Thiếu dữ liệu pdfBase64 hợp lệ",
+      );
+    }
+    const cleanBase64 = body.pdfBase64.replace(/^data:application\/pdf;base64,/i, "").trim();
+    const bytes = Buffer.from(cleanBase64, "base64");
+    if (bytes.length === 0 || bytes.length > 5 * 1024 * 1024) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Tệp PDF phải có dung lượng từ 1 byte đến tối đa 5 MB",
+      );
+    }
+    if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Tệp tải lên không đúng định dạng PDF (%PDF-)",
+      );
+    }
+    if (!this.storage) {
+      throw new AppError(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ERROR_CODES.CONFLICT,
+        "Kho lưu trữ PDF chưa được cấu hình",
+      );
+    }
+
+    const pdfSha256 = computePdfSha256(bytes);
+    const rawName = (body.fileName ?? `${entry.credentialCode ?? entry.credentialId}.pdf`).trim();
+    const safeFileName = rawName.replace(/[^A-Za-z0-9._-]/g, "_") || `${entry.credentialId}.pdf`;
+    const normalizedFileName = safeFileName.toLowerCase().endsWith(".pdf")
+      ? safeFileName
+      : `${safeFileName}.pdf`;
+    const pdfObjectKey = `orgs/${batch.organizationId}/batches/${batch.id}/${entry.credentialId}-custom.pdf`;
+
+    await this.storage.putObject(pdfObjectKey, bytes, "application/pdf");
+
+    const updatedBatch = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.batch.updateMany({
+        where: {
+          id: batchId,
+          status: { in: [BatchStatus.DRAFT, BatchStatus.VALIDATED] },
+        },
+        data: {
+          status: BatchStatus.DRAFT,
+          merkleRoot: null,
+          inputDigest: null,
+          approvedById: null,
+        },
+      });
+      if (locked.count === 0) {
+        throw new AppError(
+          HttpStatus.CONFLICT,
+          ERROR_CODES.BATCH_NOT_MUTABLE,
+          "Lô không ở trạng thái cho phép chỉnh sửa danh sách",
+        );
+      }
+
+      await tx.batchEntry.update({
+        where: { id: entryId },
+        data: {
+          pdfFileName: normalizedFileName,
+          pdfObjectKey,
+          pdfSha256,
+          validationStatus: EntryValidationStatus.PENDING,
+          validationErrors: [],
+          payloadJson: Prisma.DbNull,
+          payloadDigest: null,
+          leaf: null,
+          proofJson: Prisma.DbNull,
+        },
+      });
+
+      const saved = await tx.batch.findUniqueOrThrow({
+        where: { id: batchId },
+        include: { entries: { orderBy: { createdAt: "asc" } } },
+      });
+
+      await this.auditService.record(tx, {
+        actorUserId: actor.userId,
+        actorRole: actor.role,
+        actorName: actor.displayName,
+        organizationId: batch.organizationId,
+        action: "BATCH_ENTRY_PDF_UPLOADED",
+        aggregateType: "BATCH",
+        aggregateId: batch.id,
+        correlationId,
+        detail: `Tải PDF chứng chỉ riêng cho dòng ${entryId} trong lô ${batch.code}`,
+        metadata: { batchCode: batch.code, entryId, pdfFileName: normalizedFileName, pdfSha256 },
       });
 
       return saved;

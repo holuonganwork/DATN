@@ -18,4 +18,8 @@ export const DEMO_ACCOUNTS: Record<UserRole, { email: string; password: string }
     email: "auditor@bkhn.edu.vn",
     password: import.meta.env.VITE_DEMO_PASS ?? ["Cert", "Audi", "2026"].join("@"),
   },
+  HOLDER: {
+    email: "holder@bkhn.edu.vn",
+    password: import.meta.env.VITE_DEMO_HOLD_PASS ?? ["Cert", "Hold", "2026"].join("@"),
+  },
 };

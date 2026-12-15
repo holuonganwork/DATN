@@ -52,6 +52,7 @@ export const consolePageLabels: Record<ConsolePage, string> = {
   catalog: "Khóa học & Học viên",
   admin: "Quản trị Tổ chức (Admin)",
   events: "Nhật ký Kiểm toán (Audit Trail)",
+  holder: "Chứng chỉ của tôi (Holder)",
 };
 
 export const batchStatusLabels: Record<BatchStatus, string> = {
@@ -83,6 +84,7 @@ export const roleLabels: Record<UserRole, string> = {
   ISSUER_OPERATOR: "Chuyên viên Phát hành",
   ISSUER_APPROVER: "Người Duyệt & Ký số",
   AUDITOR: "Kiểm toán viên",
+  HOLDER: "Học viên (Holder)",
 };
 
 export const roleDescriptions: Record<UserRole, string> = {
@@ -94,6 +96,8 @@ export const roleDescriptions: Record<UserRole, string> = {
     "Đăng ký tổ chức đào tạo mới, phê duyệt trạng thái hoạt động và cấp phép địa chỉ ví EVM phát hành trên hợp đồng thông minh (UC-01).",
   AUDITOR:
     "Giám sát độc lập toàn bộ lịch sử sự kiện, đối chiếu giao dịch neo lô và trạng thái thu hồi trên chuỗi.",
+  HOLDER:
+    "Xem danh sách chứng chỉ đã phát hành của cá nhân, tải bản PDF chính thức kèm mã QR và gói JSON chứng minh.",
 };
 
 export const issuanceModeLabels: Record<IssuanceMode, string> = {

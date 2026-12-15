@@ -1,5 +1,4 @@
 import {
-  CourseStatus,
   IssuerWalletStatus,
   OrganizationStatus,
   PrismaClient,
@@ -86,51 +85,17 @@ async function main(): Promise<void> {
       displayName: "Kiểm toán Nội bộ (Demo)",
       role: Role.AUDITOR,
       pass: resolveSeedPass(process.env.SEED_DEMO_PASS, "Audi"),
+      learnerId: null,
+    },
+    {
+      id: "usr_seed_holder_001",
+      email: "holder@bkhn.edu.vn",
+      displayName: "Nguyễn Văn An (Học viên Demo)",
+      role: Role.HOLDER,
+      pass: resolveSeedPass(process.env.SEED_DEMO_PASS, "Hold"),
+      learnerId: "lrn_seed_001",
     },
   ];
-
-  for (const spec of demoUserSpecs) {
-    const hash = await bcrypt.hash(spec.pass, 10);
-    await prisma.user.upsert({
-      where: { email: spec.email },
-      update: {
-        organizationId: org.id,
-        role: spec.role,
-        status: UserStatus.ACTIVE,
-      },
-      create: {
-        id: spec.id,
-        organizationId: org.id,
-        email: spec.email,
-        passwordHash: hash,
-        displayName: spec.displayName,
-        role: spec.role,
-        status: UserStatus.ACTIVE,
-      },
-    });
-  }
-
-  await prisma.course.upsert({
-    where: {
-      organizationId_code_version: {
-        organizationId: org.id,
-        code: "BC-SEC-101",
-        version: "2026.1",
-      },
-    },
-    update: { status: CourseStatus.ACTIVE },
-    create: {
-      id: "crs_seed_bcsec_001",
-      organizationId: org.id,
-      code: "BC-SEC-101",
-      name: "An toàn Smart Contract & EVM (Demo)",
-      version: "2026.1",
-      durationHours: 48,
-      gradingRule: "Đạt >= 7.0 / 10",
-      description: "Khóa học giả lập phục vụ kiểm thử quy trình phát hành chứng chỉ",
-      status: CourseStatus.ACTIVE,
-    },
-  });
 
   const demoLearners = [
     {
@@ -173,6 +138,29 @@ async function main(): Promise<void> {
     });
   }
 
+  for (const spec of demoUserSpecs) {
+    const hash = await bcrypt.hash(spec.pass, 10);
+    await prisma.user.upsert({
+      where: { email: spec.email },
+      update: {
+        organizationId: org.id,
+        role: spec.role,
+        learnerId: spec.learnerId ?? null,
+        status: UserStatus.ACTIVE,
+      },
+      create: {
+        id: spec.id,
+        organizationId: org.id,
+        learnerId: spec.learnerId ?? null,
+        email: spec.email,
+        passwordHash: hash,
+        displayName: spec.displayName,
+        role: spec.role,
+        status: UserStatus.ACTIVE,
+      },
+    });
+  }
+
   const demoChainId = Number(process.env.ANCHOR_CHAIN_ID || 31337);
   const demoWalletAddress = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
   await prisma.issuerWallet.upsert({
@@ -199,7 +187,7 @@ async function main(): Promise<void> {
   });
 
   process.stdout.write(
-    `Seeded demo organization ${org.code}, wallet ${demoWalletAddress}, 3 staff users, 1 course, 3 learners.\n`,
+    `Seeded demo organization ${org.code}, wallet ${demoWalletAddress}, 4 staff/holder users, 1 course, 3 learners.\n`,
   );
 }
 

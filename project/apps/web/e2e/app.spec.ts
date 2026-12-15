@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const WEB_URL = process.env.E2E_WEB_URL ?? "http://127.0.0.1:4174";
+const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:4101/v1";
 const ANVIL_RPC_URL = process.env.E2E_ANVIL_RPC_URL ?? "http://127.0.0.1:18547";
 const ADMIN_WALLET =
   process.env.E2E_ADMIN_WALLET ?? "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
@@ -262,9 +263,85 @@ test.describe("CertChain End-to-End EVM & Audit Flows", () => {
     await expect(page.getByText("HỢP LỆ (VALID)")).toHaveCount(0);
     await page.unroute("**/public/credentials/**");
 
-    // Re-verify valid code so activePackage is cached cleanly, then go back to Console -> Revoke (#7) & Reissue (#12)
+    // Re-verify valid code so activePackage is cached cleanly, then test Holder Portal + PDF tamper detection
     await page.getByRole("button", { name: "Xác thực ngay", exact: true }).click();
     await expect(page.getByText("HỢP LỆ (VALID)")).toBeVisible();
+
+    // Provision HOLDER user linked to HV-E2E-001 using stateless fetch() so neither page nor holderContext receives admin cookies
+    const adminLoginRes = await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "admin@webe2e.edu.vn", password: CREDENTIAL_SECRET }),
+    });
+    expect(adminLoginRes.ok).toBe(true);
+    const adminLoginJson = (await adminLoginRes.json()) as { data: { accessToken: string } };
+    const adminApiToken = adminLoginJson.data.accessToken;
+
+    const learnersRes = await fetch(`${API_URL}/learners?page=1&pageSize=20`, {
+      headers: { Authorization: `Bearer ${adminApiToken}` },
+    });
+    expect(learnersRes.ok).toBe(true);
+    const learnersJson = (await learnersRes.json()) as {
+      data: Array<{ id: string; subjectRef: string }>;
+    };
+    const e2eLearner = learnersJson.data.find((l) => l.subjectRef === "HV-E2E-001");
+    expect(e2eLearner).toBeDefined();
+
+    const createHolderRes = await fetch(`${API_URL}/users`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        Authorization: `Bearer ${adminApiToken}`,
+      },
+      body: JSON.stringify({
+        email: "holder@webe2e.edu.vn",
+        password: CREDENTIAL_SECRET,
+        displayName: "Le Van C",
+        role: "HOLDER",
+        organizationId: "org_web_e2e",
+        learnerId: e2eLearner!.id,
+      }),
+    });
+    expect(createHolderRes.ok).toBe(true);
+
+    const holderContext = await page.context().browser()!.newContext();
+    const holderPage = await holderContext.newPage();
+    await loginAs(holderPage, "holder@webe2e.edu.vn");
+
+    await expect(holderPage).toHaveURL(/\/console\/my-credentials/);
+    await expect(holderPage.getByText(credCode, { exact: true })).toBeVisible();
+
+    await holderPage.getByRole("button", { name: /Phôi & QR/i }).first().click();
+    await expect(holderPage.getByAltText(`QR xác thực chứng chỉ ${credCode}`)).toBeVisible();
+    await holderPage.locator(".modal-sheet").getByRole("button", { name: /Đóng/i }).click();
+
+    const pdfDownloadRes = await holderPage.request.get(`${API_URL}/credentials/${credCode}/pdf`);
+    expect(pdfDownloadRes.ok()).toBe(true);
+    expect(pdfDownloadRes.headers()["content-type"]).toContain("application/pdf");
+    const pdfBytes = await pdfDownloadRes.body();
+    expect(pdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+
+    // Verify authentic PDF on Public Verifier -> VALID & pdf_sha256 PASS, then 1-byte tampered -> INVALID
+    await holderPage.goto(`${WEB_URL}/verify/${credCode}`);
+    await expect(holderPage.getByText("HỢP LỆ (VALID)")).toBeVisible();
+    const pdfUploadInput = holderPage.locator('.upload-box input[type="file"]').nth(1);
+    await pdfUploadInput.setInputFiles({
+      name: `${credCode}.pdf`,
+      mimeType: "application/pdf",
+      buffer: pdfBytes,
+    });
+    await expect(holderPage.getByText("HỢP LỆ (VALID)")).toBeVisible();
+    await expect(holderPage.getByText(/SHA-256 tệp PDF khớp hoàn toàn/i)).toBeVisible();
+
+    const tamperedBytes = Buffer.from(pdfBytes);
+    tamperedBytes[Math.floor(tamperedBytes.length / 2)] ^= 0xff;
+    await pdfUploadInput.setInputFiles({
+      name: `${credCode}-tampered.pdf`,
+      mimeType: "application/pdf",
+      buffer: tamperedBytes,
+    });
+    await expect(holderPage.getByText("SAI BẰNG CHỨNG (INVALID)")).toBeVisible();
+    await holderContext.close();
 
     // Navigate via SPA button so in-memory activePackage remains active for #7 refresh check
     await page.getByRole("button", { name: "Vào Bảng điều khiển →" }).click();

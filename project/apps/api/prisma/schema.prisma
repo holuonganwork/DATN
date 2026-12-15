@@ -12,6 +12,7 @@ enum Role {
   ISSUER_OPERATOR
   ISSUER_APPROVER
   AUDITOR
+  HOLDER
 }
 
 enum UserStatus {
@@ -98,6 +99,7 @@ model Organization {
 model User {
   id             String     @id
   organizationId String?    @map("organization_id")
+  learnerId      String?    @unique @map("learner_id")
   email          String     @unique
   passwordHash   String     @map("password_hash")
   displayName    String     @map("display_name")
@@ -108,6 +110,7 @@ model User {
   updatedAt      DateTime   @updatedAt @map("updated_at")
 
   organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  learner         Learner?      @relation(fields: [learnerId], references: [id], onDelete: SetNull)
   createdBatches  Batch[]       @relation("BatchCreatedBy")
   approvedBatches Batch[]       @relation("BatchApprovedBy")
   auditLogs       AuditLog[]
@@ -148,6 +151,7 @@ model Learner {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User?
   batchEntries BatchEntry[]
   credentials  Credential[]
 
@@ -202,7 +206,9 @@ model BatchEntry {
   issuedAt           DateTime              @map("issued_at")
   expiresAt          DateTime?             @map("expires_at")
   nonce              String
+  credentialCode     String?               @unique @map("credential_code")
   pdfFileName        String?               @map("pdf_file_name")
+  pdfObjectKey       String?               @map("pdf_object_key")
   pdfSha256          String?               @map("pdf_sha256")
   validationStatus   EntryValidationStatus @default(PENDING) @map("validation_status")
   validationErrors   Json                  @map("validation_errors")
@@ -233,6 +239,8 @@ model Credential {
   payloadDigest    String           @map("payload_digest")
   leaf             String
   pdfSha256        String?          @map("pdf_sha256")
+  pdfObjectKey     String?          @map("pdf_object_key")
+  packageObjectKey String?          @map("package_object_key")
   issuedAt         DateTime         @map("issued_at")
   expiresAt        DateTime?        @map("expires_at")
   revokedAt        DateTime?        @map("revoked_at")
@@ -328,6 +336,8 @@ model BlockchainTransaction {
   receiptJson     Json?               @map("receipt_json")
   failureCode     String?             @map("failure_code")
   failureMessage  String?             @map("failure_message")
+  retryCount      Int                 @default(0) @map("retry_count")
+  correlationId   String?             @map("correlation_id")
   confirmedAt     DateTime?           @map("confirmed_at")
   createdById     String?             @map("created_by_id")
   createdAt       DateTime            @default(now()) @map("created_at")
@@ -360,4 +370,18 @@ model ChainEvent {
   @@unique([chainId, contractAddress, txHash, logIndex])
   @@index([chainId, contractAddress, blockNumber])
   @@map("chain_events")
+}
+
+model IndexerCheckpoint {
+  id                    String   @id
+  chainId               Int      @map("chain_id")
+  contractAddress       String   @map("contract_address")
+  lastProcessedBlock    Int      @default(0) @map("last_processed_block")
+  lastProcessedLogIndex Int      @default(-1) @map("last_processed_log_index")
+  lastSyncedAt          DateTime @default(now()) @map("last_synced_at")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@unique([chainId, contractAddress])
+  @@map("indexer_checkpoints")
 }

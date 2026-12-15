@@ -15,7 +15,9 @@ import {
   buildVerifyUrl,
   computeFileSha256Hex,
   copyTextToClipboard,
+  downloadBlobFile,
   downloadCredentialPackageJson,
+  downloadCredentialPdf,
   getCredentialPackage,
   shortHash,
   verifyByCode,
@@ -60,12 +62,16 @@ export function usePublicVerifier({
     };
   }, []);
 
-  async function verifyPackageNow(pkg: CredentialPackage, expectedSeq: number): Promise<void> {
+  async function verifyPackageNow(
+    pkg: CredentialPackage,
+    expectedSeq: number,
+    pdfSha256Override?: string,
+  ): Promise<void> {
     setIsVerifying(true);
     setVerificationError(null);
     setVerificationReport(null);
     try {
-      const report = await verifyPackage(pkg);
+      const report = await verifyPackage(pkg, pdfSha256Override);
       if (expectedSeq !== verifySeqRef.current) return;
       setInspectorDirty(false);
       setVerificationReport({
@@ -193,6 +199,18 @@ export function usePublicVerifier({
     }
   }
 
+  async function handleDownloadPdf(credential: Credential): Promise<void> {
+    try {
+      const { blob, fileName } = await downloadCredentialPdf(credential.id);
+      downloadBlobFile(fileName, blob);
+      showNotice("success", `Đã tải bản chứng chỉ PDF: ${fileName}`);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Không thể tải bản chứng chỉ PDF từ Backend.";
+      showNotice("danger", message);
+    }
+  }
+
   async function handleCopyVerifyLink(code: string): Promise<void> {
     const url = buildVerifyUrl(code);
     const copied = await copyTextToClipboard(url);
@@ -238,7 +256,7 @@ export function usePublicVerifier({
       setJsonParseError(null);
       setActivePackage(validated.value);
       inspectorTimerRef.current = window.setTimeout(() => {
-        void verifyPackageNow(validated.value, seq);
+        void verifyPackageNow(validated.value, seq, uploadedFileHash);
       }, 600);
     } catch {
       setJsonParseError("Cú pháp JSON không hợp lệ.");
@@ -267,7 +285,7 @@ export function usePublicVerifier({
       setJsonParseError(null);
       setActivePackage(validated.value);
       setLookupCode(validated.value.payload.credentialId);
-      await verifyPackageNow(validated.value, seq);
+      await verifyPackageNow(validated.value, seq, uploadedFileHash);
       if (seq === verifySeqRef.current) {
         showNotice("success", `Đã nạp và đối chiếu gói chứng chỉ từ file "${file.name}".`);
       }
@@ -284,9 +302,13 @@ export function usePublicVerifier({
       const digest = await computeFileSha256Hex(file);
       setUploadedFileName(file.name);
       setUploadedFileHash(digest);
+      if (activePackage) {
+        const seq = ++verifySeqRef.current;
+        await verifyPackageNow(activePackage, seq, digest);
+      }
       showNotice(
         "success",
-        `Đã tính SHA-256 cho file "${file.name}": ${shortHash(digest, 14, 10)}`,
+        `Đã tính và đối chiếu SHA-256 cho file "${file.name}": ${shortHash(digest, 14, 10)}`,
       );
     } catch (err) {
       showNotice(
@@ -299,6 +321,10 @@ export function usePublicVerifier({
   function clearAttachment() {
     setUploadedFileName(null);
     setUploadedFileHash(undefined);
+    if (activePackage) {
+      const seq = ++verifySeqRef.current;
+      void verifyPackageNow(activePackage, seq, undefined);
+    }
   }
 
   return {
@@ -320,6 +346,7 @@ export function usePublicVerifier({
     handleCodeSearch,
     navigateToVerifyCode,
     selectCredentialForVerify,
+    handleDownloadPdf,
     handleDownloadPackage,
     handleCopyVerifyLink,
     handleHeaderQuickSubmit,

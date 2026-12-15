@@ -11,6 +11,15 @@ describe("env.schema & test DB guard", () => {
     const dev = validateEnv({ NODE_ENV: "development" });
     expect(dev.NODE_ENV).toBe("development");
     expect(dev.DATABASE_URL).toContain("certchain_dev");
+    expect(dev.REDIS_URL).toBeUndefined();
+
+    const withRedis = validateEnv({
+      NODE_ENV: "development",
+      REDIS_URL: "redis://127.0.0.1:6379",
+      WORKER_HEALTH_URL: "",
+    });
+    expect(withRedis.REDIS_URL).toBe("redis://127.0.0.1:6379");
+    expect(withRedis.WORKER_HEALTH_URL).toBeUndefined();
 
     const testEnv = validateEnv({ NODE_ENV: "test" });
     expect(testEnv.NODE_ENV).toBe("test");
@@ -146,5 +155,43 @@ describe("env.schema & test DB guard", () => {
     expect(() =>
       runGuard("postgresql://certuser:certdb@prod-db.example.com:5432/certchain_test", true),
     ).not.toThrow();
+  });
+
+  it("parses ENABLE_SWAGGER, TRUST_PROXY, and AUTH_COOKIE_SAME_SITE safely", () => {
+    const prod = validateEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: validProdDb,
+      JWT_SIGNING_KEY: validProdSigningKey,
+      ENABLE_SWAGGER: "false",
+      TRUST_PROXY: "1",
+      AUTH_COOKIE_SAME_SITE: "none",
+    });
+    expect(prod.ENABLE_SWAGGER).toBe(false);
+    expect(prod.TRUST_PROXY).toBe(1);
+    expect(prod.AUTH_COOKIE_SAME_SITE).toBe("none");
+
+    const devProxyBool = validateEnv({
+      NODE_ENV: "development",
+      TRUST_PROXY: "true",
+      ENABLE_SWAGGER: "",
+      AUTH_COOKIE_SAME_SITE: "strict",
+    });
+    expect(devProxyBool.TRUST_PROXY).toBe(true);
+    expect(devProxyBool.ENABLE_SWAGGER).toBeUndefined();
+    expect(devProxyBool.AUTH_COOKIE_SAME_SITE).toBe("strict");
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        AUTH_COOKIE_SAME_SITE: "none",
+      }),
+    ).toThrow(/AUTH_COOKIE_SAME_SITE/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        TRUST_PROXY: "invalid",
+      }),
+    ).toThrow(/TRUST_PROXY/);
   });
 });

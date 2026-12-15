@@ -17,6 +17,7 @@ const DEV_QUICK_FILL_ROLES: Array<{ role: UserRole; label: string }> = [
   { role: "ISSUER_OPERATOR", label: "Chuyên viên" },
   { role: "AUDITOR", label: "Kiểm toán" },
   { role: "SYSTEM_ADMIN", label: "Quản trị" },
+  { role: "HOLDER", label: "Học viên" },
 ];
 
 export function LoginPage({

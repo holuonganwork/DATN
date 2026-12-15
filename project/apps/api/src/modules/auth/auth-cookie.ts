@@ -2,6 +2,8 @@ import type { CookieOptions, Request } from "express";
 
 export const AUTH_COOKIE_NAME = "certchain_access_token";
 
+export type AuthCookieSameSite = "lax" | "strict" | "none";
+
 const DEFAULT_AUTH_COOKIE_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
 const UNIT_MULTIPLIERS_MS: Record<string, number> = {
@@ -50,17 +52,24 @@ export const extractTokenFromCookie = (req: Request): string | null => {
   return null;
 };
 
-export const buildAuthCookieOptions = (nodeEnv: string, maxAgeMs: number): CookieOptions => ({
+export const buildAuthCookieOptions = (
+  nodeEnv: string,
+  maxAgeMs: number,
+  sameSite: AuthCookieSameSite = "lax",
+): CookieOptions => ({
   httpOnly: true,
-  sameSite: "lax",
+  sameSite,
   secure: nodeEnv === "production",
   path: "/",
   maxAge: maxAgeMs,
 });
 
-export const buildClearAuthCookieOptions = (nodeEnv: string): CookieOptions => ({
+export const buildClearAuthCookieOptions = (
+  nodeEnv: string,
+  sameSite: AuthCookieSameSite = "lax",
+): CookieOptions => ({
   httpOnly: true,
-  sameSite: "lax",
+  sameSite,
   secure: nodeEnv === "production",
   path: "/",
 });

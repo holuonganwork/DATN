@@ -6,4 +6,5 @@ export interface AuthenticatedUser {
   displayName: string;
   role: Role;
   organizationId: string | null;
+  learnerId: string | null;
 }

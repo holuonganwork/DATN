@@ -8,6 +8,7 @@ export interface BatchEntryResponse {
   batchId: string;
   learnerId: string;
   credentialId: string;
+  credentialCode: string | null;
   subjectRef: string;
   holderName: string;
   courseName: string;
@@ -16,6 +17,7 @@ export interface BatchEntryResponse {
   expiresAt: string | null;
   nonce: string;
   pdfFileName: string | null;
+  pdfObjectKey?: string | null;
   pdfSha256: string | null;
   validationStatus: EntryValidationStatus;
   validationErrors: string[];
@@ -53,6 +55,7 @@ export const mapEntry = (entry: BatchEntry): BatchEntryResponse => ({
   batchId: entry.batchId,
   learnerId: entry.learnerId,
   credentialId: entry.credentialId,
+  credentialCode: entry.credentialCode ?? null,
   subjectRef: entry.subjectRefSnapshot,
   holderName: entry.holderNameSnapshot,
   courseName: entry.courseNameSnapshot,

@@ -1,0 +1,128 @@
+{
+  "generatedAt": "2026-12-14T18:50:50.197Z",
+  "registryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+  "chainId": 31337,
+  "batchEntryCount": 1000,
+  "validateAndPdfDurationMs": 8924,
+  "all13StepsPassed": true,
+  "steps": [
+    {
+      "step": 1,
+      "title": "Đăng ký đơn vị A và ủy quyền ví EVM on-chain",
+      "passed": true,
+      "details": {
+        "orgId": "org_01m9ty8mh2e0cked7yffwvendq",
+        "issuerWallet": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+      }
+    },
+    {
+      "step": 2,
+      "title": "Tạo khóa học đào tạo",
+      "passed": true,
+      "details": {
+        "courseId": "crs_01m9ty8n3paatgc7tem4m3wtee",
+        "courseCode": "BC-DEMO-101"
+      }
+    },
+    {
+      "step": 3,
+      "title": "Nhập lô 1.000 học viên từ CSV",
+      "passed": true,
+      "details": {
+        "batchId": "bat_01m9ty8n4hvgwfmwwcmr4phbwr",
+        "importedCount": 1000
+      }
+    },
+    {
+      "step": 4,
+      "title": "Kiểm tra, sinh 1.000 PDF/pdfSha256, duyệt và freeze batch",
+      "passed": true,
+      "details": {
+        "validateMs": 8924,
+        "merkleRoot": "0x5444c9a480f3af174be30ebfea3bc4ecca440290586c000dee2f88a1f94d4db2"
+      }
+    },
+    {
+      "step": 5,
+      "title": "Issuer ký publishBatch trên EVM",
+      "passed": true,
+      "details": {
+        "txHash": "0x5f5c1a2ef94303c26ec6f72ba15c4053ec48ff5df2568abdcc1c403b4bd47f39"
+      }
+    },
+    {
+      "step": 6,
+      "title": "Xác nhận receipt & sự kiện BatchPublished",
+      "passed": true,
+      "details": {
+        "txStatus": "CONFIRMED",
+        "batchStatus": "CONFIRMED"
+      }
+    },
+    {
+      "step": 7,
+      "title": "Học viên đăng nhập Holder Portal nhận JSON và PDF chính thức",
+      "passed": true,
+      "details": {
+        "credentialCode": "CERT-RTBM-SZSZ",
+        "pdfBytes": 148002
+      }
+    },
+    {
+      "step": 8,
+      "title": "Xác minh thành công gói JSON và PDF gốc (VALID / PASS)",
+      "passed": true,
+      "details": {
+        "result": "VALID"
+      }
+    },
+    {
+      "step": 9,
+      "title": "Phát hiện giả mạo tên trong JSON và sửa 1 byte tệp PDF (INVALID)",
+      "passed": true,
+      "details": {
+        "jsonTamperResult": "INVALID",
+        "pdfTamperResult": "INVALID"
+      }
+    },
+    {
+      "step": 10,
+      "title": "Thu hồi chứng chỉ #1 trên Smart Contract",
+      "passed": true,
+      "details": {
+        "revokeTx": "0x924110e2ee9d6acdbec235ff82a926953a082655b4013163360d59438ed22468"
+      }
+    },
+    {
+      "step": 11,
+      "title": "Kiểm chứng cred #1 REVOKED và cred #2 cùng lô vẫn VALID",
+      "passed": true,
+      "details": {
+        "cred1Result": "REVOKED",
+        "cred2Result": "VALID"
+      }
+    },
+    {
+      "step": 12,
+      "title": "Tắt Backend API, xác minh độc lập trực tiếp qua RPC bằng Verifier CLI",
+      "passed": true,
+      "details": {
+        "cliValidExit": 0,
+        "cliRevokedExit": 1,
+        "cliTamperedExit": 1
+      }
+    },
+    {
+      "step": 13,
+      "title": "Khởi động lại Worker đọc bù sự kiện và chống trùng",
+      "passed": true,
+      "details": {
+        "directRevokeTx": "0x79d347f6b4b4dec2277077c321a14a3e58a72854e259d73e0d7e6b01017d08df",
+        "cred3DbStatusAfterBackfill": "REVOKED",
+        "chainEventsAfterRestart1": 5,
+        "chainEventsAfterRestart2": 5,
+        "duplicateEventsCreated": 0
+      }
+    }
+  ]
+}

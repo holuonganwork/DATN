@@ -1,0 +1,23 @@
+{
+  "name": "@certchain/pdf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic Academic Azure PDF certificate renderer and QR generator for CertChain",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "tsc -p tsconfig.json && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@certchain/credential-core": "0.1.0",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "fontkit": "^2.0.4",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.7.2"
+  }
+}

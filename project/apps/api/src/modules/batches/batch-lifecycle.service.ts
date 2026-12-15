@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
   BatchStatus,
   CredentialStatus,
@@ -6,6 +7,7 @@ import {
   OrganizationStatus,
   Prisma,
 } from "@prisma/client";
+import { renderCertificatePdf } from "@certchain/pdf";
 import {
   buildMerkleTree,
   computeInputDigest,
@@ -24,8 +26,10 @@ import { CLOCK_PORT, Clock } from "../../common/clock";
 import { AppError } from "../../common/errors/app-error";
 import { ERROR_CODES } from "../../common/errors/error-codes";
 import { ID_GENERATOR_PORT, IdGenerator, UlidGenerator } from "../../common/id-generator";
+import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { OBJECT_STORAGE_PORT, ObjectStoragePort } from "../storage/storage.port";
 import { BatchResponse, mapBatch, runPolicy } from "./batch.mapper";
 import {
   assertBatchApprovable,
@@ -43,6 +47,11 @@ export class BatchLifecycleService {
     @Optional()
     @Inject(ID_GENERATOR_PORT)
     private readonly idGenerator: IdGenerator = new UlidGenerator(),
+    @Optional()
+    @Inject(OBJECT_STORAGE_PORT)
+    private readonly storage?: ObjectStoragePort,
+    @Optional()
+    private readonly config?: ConfigService<AppEnv, true>,
   ) {}
 
   async validate(
@@ -53,6 +62,7 @@ export class BatchLifecycleService {
     const batch = await this.prisma.batch.findUnique({
       where: { id: batchId },
       include: {
+        organization: true,
         course: true,
         entries: {
           orderBy: { createdAt: "asc" },
@@ -157,22 +167,92 @@ export class BatchLifecycleService {
       issuerId: batch.organizationId,
     };
 
-    const builtItems = batch.entries.map((entry) => {
-      const payload = normalizePayload({
-        credentialId: entry.credentialId,
-        issuerId: batch.organizationId,
-        holder: entry.learner.displayName,
-        courseId: batch.course.id,
-        courseName: batch.course.name,
-        result: entry.result,
-        issuedAt: toRfc3339UtcSeconds(entry.issuedAt),
-        expiresAt: entry.expiresAt ? toRfc3339UtcSeconds(entry.expiresAt) : null,
-        nonce: entry.nonce,
-        pdfSha256: null,
-      });
-      const payloadDigest = computePayloadDigest(payload);
-      return { entry, payload, payloadDigest };
-    });
+    const entriesMissingCode = batch.entries.filter((entry) => !entry.credentialCode);
+    const allocatedCodes = await this.allocateUniqueCredentialCodes(
+      this.prisma,
+      entriesMissingCode.length,
+    );
+    const codeByEntryId = new Map<string, string>();
+    let codeCursor = 0;
+    for (const entry of batch.entries) {
+      if (entry.credentialCode) {
+        codeByEntryId.set(entry.id, entry.credentialCode);
+      } else {
+        codeByEntryId.set(entry.id, allocatedCodes[codeCursor++]);
+      }
+    }
+
+    const verifyBaseUrl =
+      this.config?.get("PUBLIC_VERIFY_BASE_URL", { infer: true }) ?? "http://localhost:5173";
+
+    const builtItems: Array<{
+      entry: (typeof batch.entries)[number];
+      credentialCode: string;
+      pdfFileName: string | null;
+      pdfObjectKey: string | null;
+      pdfSha256: string | null;
+      payload: CredentialPayload;
+      payloadDigest: string;
+    }> = [];
+
+    const chunkSize = 25;
+    for (let offset = 0; offset < batch.entries.length; offset += chunkSize) {
+      const slice = batch.entries.slice(offset, offset + chunkSize);
+      const renderedSlice = await Promise.all(
+        slice.map(async (entry) => {
+          const credentialCode = codeByEntryId.get(entry.id) as string;
+          let pdfFileName = entry.pdfFileName;
+          let pdfObjectKey = entry.pdfObjectKey;
+          let pdfSha256 = entry.pdfSha256;
+
+          const hasCustomPdf = Boolean(pdfObjectKey?.endsWith("-custom.pdf") && pdfSha256);
+          if (!hasCustomPdf && this.storage) {
+            const rendered = await renderCertificatePdf({
+              credentialId: entry.credentialId,
+              credentialCode,
+              organizationName: batch.organization.displayName,
+              organizationCode: batch.organization.code,
+              holderName: entry.learner.displayName,
+              subjectRef: entry.learner.subjectRef,
+              courseName: batch.course.name,
+              courseCode: batch.course.code,
+              result: entry.result,
+              issuedAt: toRfc3339UtcSeconds(entry.issuedAt),
+              expiresAt: entry.expiresAt ? toRfc3339UtcSeconds(entry.expiresAt) : null,
+              verifyBaseUrl,
+            });
+            pdfObjectKey = `orgs/${batch.organizationId}/batches/${batch.id}/${entry.credentialId}.pdf`;
+            await this.storage.putObject(pdfObjectKey, rendered.bytes, "application/pdf");
+            pdfFileName = rendered.fileName;
+            pdfSha256 = rendered.sha256;
+          }
+
+          const payload = normalizePayload({
+            credentialId: entry.credentialId,
+            issuerId: batch.organizationId,
+            holder: entry.learner.displayName,
+            courseId: batch.course.id,
+            courseName: batch.course.name,
+            result: entry.result,
+            issuedAt: toRfc3339UtcSeconds(entry.issuedAt),
+            expiresAt: entry.expiresAt ? toRfc3339UtcSeconds(entry.expiresAt) : null,
+            nonce: entry.nonce,
+            pdfSha256: pdfSha256 ?? null,
+          });
+          const payloadDigest = computePayloadDigest(payload);
+          return {
+            entry,
+            credentialCode,
+            pdfFileName,
+            pdfObjectKey,
+            pdfSha256: pdfSha256 ?? null,
+            payload,
+            payloadDigest,
+          };
+        }),
+      );
+      builtItems.push(...renderedSlice);
+    }
 
     const tree = buildMerkleTree(
       builtItems.map((item) => ({
@@ -212,9 +292,13 @@ export class BatchLifecycleService {
           batch.id,
           builtItems.map((item) => ({
             id: item.entry.id,
+            credentialCode: item.credentialCode,
             subjectRefSnapshot: normalizeText(item.entry.learner.subjectRef),
             holderNameSnapshot: normalizeText(item.entry.learner.displayName),
             courseNameSnapshot: normalizeText(batch.course.name),
+            pdfFileName: item.pdfFileName,
+            pdfObjectKey: item.pdfObjectKey,
+            pdfSha256: item.pdfSha256,
             payloadJson: item.payload,
             payloadDigest: item.payloadDigest,
             leaf: tree.leaves[item.entry.id],
@@ -373,6 +457,7 @@ export class BatchLifecycleService {
         payload.credentialId !== entry.credentialId ||
         payload.issuerId !== batch.organizationId ||
         payload.courseId !== batch.courseId ||
+        (entry.pdfSha256 ?? null) !== (payload.pdfSha256 ?? null) ||
         computePayloadDigest(payload) !== entry.payloadDigest ||
         !verifyMerkleLeafProof(entry.leaf, proofPath, batch.merkleRoot)
       ) {
@@ -429,10 +514,12 @@ export class BatchLifecycleService {
         const entriesToCreate = batch.entries.filter((entry) => !existingEntryIds.has(entry.id));
 
         if (entriesToCreate.length > 0) {
-          const codes = await this.allocateUniqueCredentialCodes(tx, entriesToCreate.length);
-          const createRows = entriesToCreate.map((entry, idx) => ({
+          const missingCodeCount = entriesToCreate.filter((entry) => !entry.credentialCode).length;
+          const fallbackCodes = await this.allocateUniqueCredentialCodes(tx, missingCodeCount);
+          let fallbackIdx = 0;
+          const createRows = entriesToCreate.map((entry) => ({
             id: entry.credentialId,
-            code: codes[idx],
+            code: entry.credentialCode ?? fallbackCodes[fallbackIdx++],
             organizationId: batch.organizationId,
             batchId: batch.id,
             batchEntryId: entry.id,
@@ -441,6 +528,7 @@ export class BatchLifecycleService {
             payloadDigest: entry.payloadDigest as string,
             leaf: entry.leaf as string,
             pdfSha256: entry.pdfSha256,
+            pdfObjectKey: entry.pdfObjectKey,
             issuedAt: entry.issuedAt,
             expiresAt: entry.expiresAt,
           }));
@@ -518,9 +606,13 @@ export class BatchLifecycleService {
     batchId: string,
     items: Array<{
       id: string;
+      credentialCode: string;
       subjectRefSnapshot: string;
       holderNameSnapshot: string;
       courseNameSnapshot: string;
+      pdfFileName: string | null;
+      pdfObjectKey: string | null;
+      pdfSha256: string | null;
       payloadJson: CredentialPayload;
       payloadDigest: string;
       leaf: string;
@@ -530,9 +622,13 @@ export class BatchLifecycleService {
     for (let offset = 0; offset < items.length; offset += 500) {
       const chunk = items.slice(offset, offset + 500);
       const ids = chunk.map((item) => item.id);
+      const credentialCodes = chunk.map((item) => item.credentialCode);
       const subjectRefs = chunk.map((item) => item.subjectRefSnapshot);
       const holderNames = chunk.map((item) => item.holderNameSnapshot);
       const courseNames = chunk.map((item) => item.courseNameSnapshot);
+      const pdfFileNames = chunk.map((item) => item.pdfFileName);
+      const pdfObjectKeys = chunk.map((item) => item.pdfObjectKey);
+      const pdfSha256s = chunk.map((item) => item.pdfSha256);
       const payloadJsons = chunk.map((item) => JSON.stringify(item.payloadJson));
       const payloadDigests = chunk.map((item) => item.payloadDigest);
       const leaves = chunk.map((item) => item.leaf);
@@ -541,9 +637,13 @@ export class BatchLifecycleService {
       await tx.$executeRaw(Prisma.sql`
         UPDATE "batch_entries" AS be
         SET
+          "credential_code" = v.credential_code,
           "subject_ref_snapshot" = v.subject_ref_snapshot,
           "holder_name_snapshot" = v.holder_name_snapshot,
           "course_name_snapshot" = v.course_name_snapshot,
+          "pdf_file_name" = v.pdf_file_name,
+          "pdf_object_key" = v.pdf_object_key,
+          "pdf_sha256" = v.pdf_sha256,
           "validation_status" = 'VALID'::"EntryValidationStatus",
           "validation_errors" = '[]'::jsonb,
           "payload_json" = v.payload_json::jsonb,
@@ -553,18 +653,26 @@ export class BatchLifecycleService {
           "updated_at" = NOW()
         FROM UNNEST(
           ${ids}::text[],
+          ${credentialCodes}::text[],
           ${subjectRefs}::text[],
           ${holderNames}::text[],
           ${courseNames}::text[],
+          ${pdfFileNames}::text[],
+          ${pdfObjectKeys}::text[],
+          ${pdfSha256s}::text[],
           ${payloadJsons}::text[],
           ${payloadDigests}::text[],
           ${leaves}::text[],
           ${proofJsons}::text[]
         ) AS v(
           id,
+          credential_code,
           subject_ref_snapshot,
           holder_name_snapshot,
           course_name_snapshot,
+          pdf_file_name,
+          pdf_object_key,
+          pdf_sha256,
           payload_json,
           payload_digest,
           leaf,
@@ -576,7 +684,7 @@ export class BatchLifecycleService {
   }
 
   private async allocateUniqueCredentialCodes(
-    tx: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient | PrismaService,
     count: number,
   ): Promise<string[]> {
     if (count === 0) {
@@ -596,11 +704,22 @@ export class BatchLifecycleService {
         }
       }
 
-      const existing = await tx.credential.findMany({
-        where: { code: { in: candidates } },
-        select: { code: true },
-      });
-      const taken = new Set(existing.map((row) => row.code));
+      const [existingCreds, existingEntries] = await Promise.all([
+        tx.credential.findMany({
+          where: { code: { in: candidates } },
+          select: { code: true },
+        }),
+        tx.batchEntry.findMany({
+          where: { credentialCode: { in: candidates } },
+          select: { credentialCode: true },
+        }),
+      ]);
+      const taken = new Set([
+        ...existingCreds.map((row) => row.code),
+        ...existingEntries
+          .map((row) => row.credentialCode)
+          .filter((code): code is string => Boolean(code)),
+      ]);
       for (const candidate of candidates) {
         if (!taken.has(candidate)) {
           allocated.push(candidate);
