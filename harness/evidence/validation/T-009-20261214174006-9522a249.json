@@ -1,0 +1,57 @@
+{
+  "task_id": "T-009",
+  "run_id": "20261214174006-9522a249",
+  "status": "passed",
+  "deliverables": [
+    "project/packages/pdf/",
+    "project/apps/api/prisma/migrations/20261215020000_add_pdf_storage_and_holder_role/",
+    "project/apps/api/src/modules/storage/",
+    "project/apps/api/src/modules/batches/batch-entries.service.ts",
+    "project/apps/api/src/modules/batches/batch-lifecycle.service.ts",
+    "project/apps/api/src/modules/credentials/holder.controller.ts",
+    "project/apps/api/src/modules/credentials/credentials.service.ts",
+    "project/apps/api/src/modules/verification/verification.service.ts",
+    "project/apps/api/test/pdf-holder.e2e-spec.ts",
+    "project/apps/web/src/components/ui/QrCodeBox.tsx",
+    "project/apps/web/src/features/holder/HolderPortal.tsx",
+    "project/apps/web/e2e/app.spec.ts",
+    "harness/context/current-state.md"
+  ],
+  "checks": {
+    "pdf_build": "passed",
+    "pdf_unit_tests": {
+      "passed": true,
+      "tests_passed": 2
+    },
+    "api_format": "passed",
+    "api_lint": "passed",
+    "api_typecheck": "passed",
+    "api_build": "passed",
+    "api_unit_tests": {
+      "passed": true,
+      "suites_passed": 9,
+      "tests_passed": 45
+    },
+    "api_e2e_tests": {
+      "passed": true,
+      "suites_passed": 4,
+      "tests_passed": 23
+    },
+    "web_validate": "passed",
+    "web_build": "passed",
+    "web_playwright_e2e": {
+      "passed": true,
+      "tests_passed": 2
+    },
+    "compose_config": "passed",
+    "diff_check": "passed",
+    "harness_validate": {
+      "task_schema": true,
+      "scope": true,
+      "secrets": true,
+      "quality": true,
+      "commands": true,
+      "event_log": true
+    }
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "T-008",
+  "title": "Worker, indexer và phục hồi lỗi",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Xây dựng worker/indexer độc lập (Redis/BullMQ + Prisma checkpoint) theo dõi transaction phát hành/thu hồi, đọc bù event theo blockNumber + logIndex, retry RPC lỗi tạm thời và chống tạo bản ghi trùng.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-008-worker-indexer-va-phuc-hoi.json",
+      "harness/tasks/done/T-008-worker-indexer-va-phuc-hoi.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "project/infra/.env",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-007"
+  ],
+  "preconditions": [
+    "Task T-007 đã hoàn thành.",
+    "Docker PostgreSQL (cổng 5433) và Redis (cổng 6379) sẵn sàng."
+  ],
+  "implementation_notes": [
+    "Mở rộng @certchain/blockchain với BlockchainEventReader (ISP) trên cả EvmBlockchainGateway và MockBlockchainGateway.",
+    "Thêm bảng indexer_checkpoints và trường retry_count/correlation_id cho blockchain_transactions; tích hợp BullMQ queue producer vào Backend API.",
+    "Triển khai worker độc lập tại project/workers/chain-worker với queue publish/revoke, checkpoint backfill, unique key chống trùng, /health & /metrics và graceful shutdown."
+  ],
+  "checklist": [
+    "Tạo queue cho publish và revoke (BullMQ + Redis).",
+    "Theo dõi pending/confirmed/failed và không chuyển nhầm sang CONFIRMED khi RPC lỗi.",
+    "Lưu block number và log index đã xử lý vào indexer_checkpoints.",
+    "Thiết kế unique key (chainId, contractAddress, txHash, logIndex) cho chain_events.",
+    "Retry RPC timeout và lỗi tạm thời với exponential backoff.",
+    "Đọc bù event từ checkpoint và khôi phục giao dịch tồn đọng khi khởi động lại.",
+    "Ghi structured JSON log có correlationId và expose metric /health, /metrics.",
+    "Kiểm thử event đọc lặp, transaction thất bại, RPC tạm dừng rồi hoạt động lại và live recovery trên Anvil."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Sau khi dừng và khởi động lại worker, các event chưa xử lý được đọc bù từ checkpoint; event đọc lặp không tạo bản ghi nghiệp vụ trùng; lỗi RPC không làm batch chuyển nhầm thành CONFIRMED.",
+      "verification": "Unit tests reconciler, live recovery script với Anvil + PostgreSQL + Redis, API regression tests và diff-check."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "blockchain-build",
+      "command": "npm.cmd run build --workspace @certchain/blockchain",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "worker-build",
+      "command": "npm.cmd run build --workspace @certchain/chain-worker",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "worker-unit-tests",
+      "command": "npm.cmd test --workspace @certchain/chain-worker",
+      "cwd": "project",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "worker-live-recovery-e2e",
+      "command": "node scripts/verify-worker-recovery.mjs",
+      "cwd": "project/workers/chain-worker",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-unit-tests",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e-tests",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 240000
+    },
+    {
+      "name": "compose-config",
+      "command": "docker compose --env-file .env.example -f docker-compose.prod.yml --profile local-evm config --quiet",
+      "cwd": "project/infra",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Worker/indexer độc lập tại project/workers/chain-worker.",
+    "Migration bảng indexer_checkpoints và trường retry/correlation cho blockchain_transactions.",
+    "Endpoint /health và /metrics (Prometheus) cho worker.",
+    "Kịch bản & test kiểm chứng recovery, backfill và chống trùng event."
+  ],
+  "out_of_scope": [
+    "Sinh PDF, Object Storage và Cổng học viên (thuộc T-009).",
+    "Benchmark 3 phương án và báo cáo tổng kết (thuộc T-010, T-011)."
+  ],
+  "risks": [
+    "RPC node tạm dừng hoặc trả timeout phải đưa giao dịch sang UNKNOWN và retry có backoff, tuyệt đối không đánh dấu CONFIRMED."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/08-worker-indexer-va-phuc-hoi.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 7–8",
+  "completed_at": "2026-12-14T17:39:46.654Z"
+}

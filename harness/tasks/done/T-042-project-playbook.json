@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "id": "T-042",
+  "title": "Viết Engineering & Operations Playbook cho dự án CertChain",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Tạo Engineering & Operations Playbook toàn diện tại project/docs/PLAYBOOK.md, gắn liên kết vào project/README.md và hoàn tất quy trình kiểm soát qua harness.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/architecture.md",
+    "project/docs/Phase2.md",
+    "project/docs/independent-verifier.md",
+    "project/docs/frontend-wallet-flow.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/docs/PLAYBOOK.md",
+      "project/README.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-042-project-playbook.md",
+      "harness/tasks/ready/T-042-project-playbook.json",
+      "harness/tasks/done/T-042-project-playbook.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-004",
+    "T-005",
+    "T-006",
+    "T-007",
+    "T-041"
+  ],
+  "preconditions": [
+    "4 quyết định GRILL (Q1-Q4) đã được người dùng phê duyệt và ghi tại harness/tasks/inbox/T-042-project-playbook.md."
+  ],
+  "implementation_notes": [
+    "Bám sát 100% mã nguồn hiện có (T-001 -> T-007, T-041); tách riêng mục Planned cho T-008 -> T-011.",
+    "Không trộn quy trình nội bộ harness/ vào project/docs/PLAYBOOK.md.",
+    "Dùng link tương đối trong project/docs/, sơ đồ Mermaid, công thức LaTeX, bảng RBAC/ma trận và lệnh chuẩn Windows PowerShell."
+  ],
+  "checklist": [
+    "Tạo project/docs/PLAYBOOK.md đầy đủ 11 phần cốt lõi, chính xác theo codebase.",
+    "Cập nhật project/README.md để dẫn tới docs/PLAYBOOK.md.",
+    "Cập nhật harness/context/current-state.md và kiểm tra mọi link tương đối, secrets, git diff --check.",
+    "Chạy execute, ghi nhận quality_reviewed, validate, tạo evidence và finalize --mark-done."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "project/docs/PLAYBOOK.md bao phủ đầy đủ 11 phần cốt lõi, bám sát mã nguồn thực tế, có Mermaid, LaTeX, bảng RBAC, hướng dẫn 3 chế độ và runbook xử lý sự cố.",
+      "verification": "Đọc kiểm tra trực tiếp project/docs/PLAYBOOK.md và xác minh các file/line tham chiếu tồn tại."
+    },
+    {
+      "id": "AC-2",
+      "description": "project/README.md liên kết tới docs/PLAYBOOK.md và harness/context/current-state.md ghi nhận hoàn tất T-042.",
+      "verification": "Đọc project/README.md và harness/context/current-state.md."
+    },
+    {
+      "id": "AC-3",
+      "description": "Doctor, validate-secrets, git diff --check, quality_reviewed, validate và finalize --mark-done đều đạt.",
+      "verification": "Chạy toàn bộ validation_commands và harness finalize."
+    }
+  ],
+  "quality_profile": "docs",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "execution_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-secrets",
+      "command": "node harness/runner/harness.mjs validate-secrets project/docs/PLAYBOOK.md project/README.md",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-secrets",
+      "command": "node harness/runner/harness.mjs validate-secrets project/docs/PLAYBOOK.md project/README.md",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "project/docs/PLAYBOOK.md",
+    "project/README.md",
+    "harness/context/current-state.md",
+    "Báo cáo và bằng chứng harness cho T-042"
+  ],
+  "out_of_scope": [
+    "Sửa mã nguồn ứng dụng, smart contract hoặc schema DB",
+    "Trộn hướng dẫn vận hành harness nội bộ vào project/docs/PLAYBOOK.md",
+    "Commit hoặc push Git"
+  ],
+  "risks": [
+    "Sai lệch tên symbol, đường dẫn hoặc lệnh chạy nếu không đối chiếu mã nguồn thực tế.",
+    "Lộ mẫu regex secret trong tài liệu hướng dẫn hoặc vỡ cú pháp Mermaid/LaTeX."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-042-project-playbook.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-05T08:16:47.553Z"
+}

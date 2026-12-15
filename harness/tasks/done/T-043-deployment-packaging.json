@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "id": "T-043",
+  "title": "Đóng gói triển khai Docker Compose & Production Hardening cho API",
+  "status": "done",
+  "priority": "high",
+  "objective": "Đóng gói CertChain (postgres, api, web, verifier-web và profile local-evm) sẵn sàng triển khai bằng Docker Compose kèm cấu hình production hardening cho Backend API và tài liệu vận hành triển khai.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/quality-gates.md",
+    "project/docs/PLAYBOOK.md"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/.dockerignore",
+      "project/apps/api/",
+      "project/apps/web/",
+      "project/apps/verifier-web/",
+      "project/infra/",
+      "project/docs/DEPLOYMENT.md",
+      "project/docs/PLAYBOOK.md",
+      "project/README.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-043-deployment-packaging.md",
+      "harness/tasks/ready/T-043-deployment-packaging.json",
+      "harness/tasks/done/T-043-deployment-packaging.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/infra/.env",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-007",
+    "T-041",
+    "T-042"
+  ],
+  "preconditions": [
+    "7 quyết định GRILL (Q1-Q7) đã được người dùng phê duyệt tại harness/tasks/inbox/T-043-deployment-packaging.md."
+  ],
+  "implementation_notes": [
+    "Tắt Swagger /docs mặc định khi NODE_ENV=production (bật lại qua ENABLE_SWAGGER=true); thêm TRUST_PROXY và AUTH_COOKIE_SAME_SITE.",
+    "Docker Compose production dùng Nginx reverse proxy ở web (/v1 -> api:3000), tách riêng verifier-web trên cổng VERIFIER_PORT và giữ postgres/api trên mạng nội bộ.",
+    "Container api chỉ tự chạy prisma migrate deploy lúc khởi động, không tự seed --demo.",
+    "Thêm profile local-evm tùy chọn (anvil + contract-deployer) phục vụ demo on-chain khép kín."
+  ],
+  "checklist": [
+    "Cập nhật env.schema.ts, auth-cookie.ts, auth.controller.ts, app.setup.ts, main.ts và bổ sung unit tests.",
+    "Tạo project/.dockerignore, Dockerfile/nginx.conf/entrypoint cho api, web, verifier-web và Dockerfile.local-evm.",
+    "Tạo project/infra/docker-compose.prod.yml và project/infra/.env.example sạch secret.",
+    "Viết project/docs/DEPLOYMENT.md, gắn link vào project/README.md và project/docs/PLAYBOOK.md, cập nhật current-state.md.",
+    "Chạy static checks, compose config, và live Docker smoke test (rồi dọn sạch container/volume tạm)."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Backend API hỗ trợ ENABLE_SWAGGER, TRUST_PROXY, AUTH_COOKIE_SAME_SITE, shutdown hooks, bind 0.0.0.0 và vượt qua format:check, lint, typecheck, unit tests, build.",
+      "verification": "Chạy các lệnh kiểm tra tại project/apps/api và đối chiếu env.schema.spec.ts + auth-cookie.spec.ts."
+    },
+    {
+      "id": "AC-2",
+      "description": "Bộ Docker Compose production (postgres, api, web, verifier-web + profile local-evm) validate syntax và chạy smoke test end-to-end thành công.",
+      "verification": "Chạy docker compose config --quiet và smoke test container thật (healthcheck, Nginx proxy, disable Swagger ở prod, seed thủ công, login cookie, Anvil bytecode)."
+    },
+    {
+      "id": "AC-3",
+      "description": "Tài liệu project/docs/DEPLOYMENT.md đầy đủ, sạch secret, và toàn bộ harness gates (doctor, scope, secrets, quality, commands, evidence, finalize) đạt.",
+      "verification": "Chạy harness validate và finalize --mark-done."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "api-format",
+      "command": "npm run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-test",
+      "command": "npm test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-build",
+      "command": "npm run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "compose-config",
+      "command": "docker compose --env-file .env.example -f docker-compose.prod.yml --profile local-evm config --quiet",
+      "cwd": "project/infra",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "api-format",
+      "command": "npm run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-test",
+      "command": "npm test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-build",
+      "command": "npm run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "compose-config",
+      "command": "docker compose --env-file .env.example -f docker-compose.prod.yml --profile local-evm config --quiet",
+      "cwd": "project/infra",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "project/.dockerignore",
+    "project/apps/api/{Dockerfile,docker-entrypoint.sh,src/...}",
+    "project/apps/web/{Dockerfile,nginx.conf}",
+    "project/apps/verifier-web/{Dockerfile,nginx.conf}",
+    "project/infra/{docker-compose.prod.yml,Dockerfile.local-evm,.env.example}",
+    "project/docs/DEPLOYMENT.md",
+    "harness/evidence/task-reports/T-043-*.md",
+    "harness/evidence/validation/T-043-*.json"
+  ],
+  "out_of_scope": [
+    "Thêm GitHub Actions CI hoặc chỉnh sửa tệp root ngoài phạm vi",
+    "Tự động seed dữ liệu mẫu --demo khi khởi động container",
+    "Triển khai Worker/Indexer (T-008) hoặc PDF Object Storage (T-009)",
+    "Commit hoặc push Git"
+  ],
+  "risks": [
+    "Windows CRLF trong shell script entrypoint làm lỗi exec trong Linux container nếu không chuẩn hóa LF.",
+    "Prisma migrate deploy chạy offline trong container production cần có sẵn prisma CLI, .prisma client và OpenSSL."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-043-deployment-packaging.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-13T12:35:50.107Z"
+}

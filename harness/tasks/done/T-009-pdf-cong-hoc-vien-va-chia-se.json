@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "id": "T-009",
+  "title": "PDF, cổng học viên và chia sẻ",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Triển khai gói @certchain/pdf (PDF tất định kèm QR xác thực thật), Private Object Storage (local/S3), tính pdfSha256 trước khi đóng băng Merkle tree, đối chiếu pdf_sha256 khi xác thực, phân quyền tải PDF và Cổng Học viên (Role.HOLDER).",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md",
+    "project/docs/quality-gates.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-009-pdf-cong-hoc-vien-va-chia-se.json",
+      "harness/tasks/done/T-009-pdf-cong-hoc-vien-va-chia-se.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "project/infra/.env",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-008"
+  ],
+  "preconditions": [
+    "Task T-008 đã hoàn thành.",
+    "Docker PostgreSQL (5433) và Redis (6379) sẵn sàng."
+  ],
+  "implementation_notes": [
+    "Tạo package @certchain/pdf sinh PDF A4 tất định hỗ trợ tiếng Việt UTF-8 đầy đủ và QR PNG trỏ tới URL xác thực công khai (không chứa PII/txHash).",
+    "Thêm StorageModule (OBJECT_STORAGE_PORT, LocalPrivateObjectStore mặc định và S3ObjectStore tùy chọn), sinh PDF và pdfSha256 trong BatchLifecycleService.validate() trước khi khóa Merkle root/freeze.",
+    "Thêm Role.HOLDER liên kết learnerId (migration 20261215020000_add_pdf_storage_and_holder_role), endpoint GET /v1/holder/credentials, GET /v1/credentials/:id/pdf, POST /v1/batches/:id/entries/:entryId/pdf, bật kiểm tra pdf_sha256 thực trong VerificationService và bổ sung Cổng Học viên + QR/PDF trên apps/web."
+  ],
+  "checklist": [
+    "Chốt template PDF tất định (Academic Azure, UTF-8 tiếng Việt, QR thật, không chứa txHash).",
+    "Đảm bảo PDF cuối cùng không thay đổi sau khi freeze (409 BATCH_NOT_MUTABLE).",
+    "Tính SHA-256 của PDF trước khi tạo payloadDigest và Merkle leaf.",
+    "Lưu file PDF và package JSON trong Private Object Storage.",
+    "Gắn QR/link tới verifier công khai không chứa PII.",
+    "Phân quyền tải PDF và gói JSON theo issuer/holder (holder khác bị 403).",
+    "Tạo Cổng Học viên tối thiểu tại /console/my-credentials.",
+    "Kiểm thử sửa 1 byte PDF bị phát hiện INVALID trên cả API và Verifier CLI/SDK."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "PDF gốc được xác minh thành công (pdf_sha256: PASS); PDF bị sửa 1 byte bị phát hiện INVALID; gói JSON không chứa transaction hash trong payload tạo root; quyền tải file và Cổng Học viên được kiểm soát chặt theo vai trò và learnerId.",
+      "verification": "Unit tests @certchain/pdf + API, E2E pdf-holder.e2e-spec.ts, API E2E regression, Web validate/build/Playwright E2E và diff-check."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "pdf-build",
+      "command": "npm.cmd run build --workspace @certchain/pdf",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "web-validate",
+      "command": "node scripts/validate-web.mjs",
+      "cwd": "project/apps/web",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "web-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "pdf-unit-tests",
+      "command": "npm.cmd test --workspace @certchain/pdf",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-unit-tests",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e-tests",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "web-playwright-e2e",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/web",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "compose-config",
+      "command": "docker compose --env-file .env.example -f docker-compose.prod.yml --profile local-evm config --quiet",
+      "cwd": "project/infra",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Package @certchain/pdf và unit tests.",
+    "StorageModule (Private Object Storage local/S3), migration Role.HOLDER & pdf_object_key/package_object_key.",
+    "Cổng Học viên (/console/my-credentials), render QR thật và nút tải PDF trên apps/web.",
+    "Kiểm tra pdf_sha256 thật trên Backend API và E2E tests."
+  ],
+  "out_of_scope": [
+    "Liên kết chia sẻ có thời hạn (UC-11) để sau MVP theo T-001."
+  ],
+  "risks": [
+    "Sinh 1.000 file PDF trong BatchLifecycleService.validate() cần cache buffer font và chạy song song giới hạn để giữ thời gian validate < 25s."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/09-pdf-cong-hoc-vien-va-chia-se.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 7–8",
+  "completed_at": "2026-12-14T18:11:12.361Z"
+}

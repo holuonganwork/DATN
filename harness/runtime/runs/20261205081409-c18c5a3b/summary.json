@@ -1,0 +1,141 @@
+{
+  "run_id": "20261205081409-c18c5a3b",
+  "task_id": "T-042",
+  "status": "passed",
+  "started_at": "2026-12-05T08:14:09.213Z",
+  "completed_at": "2026-12-05T08:16:47.553Z",
+  "phase": "finalize",
+  "files_changed": [
+    "harness/context/current-state.md",
+    "harness/evidence/task-reports/T-042-20261205081409-c18c5a3b.md",
+    "harness/evidence/validation/T-042-20261205081409-c18c5a3b.json",
+    "project/README.md",
+    "project/docs/PLAYBOOK.md"
+  ],
+  "internal_files_changed": [
+    "harness/runtime/runs/20261205081409-c18c5a3b/events.jsonl",
+    "harness/runtime/runs/20261205081409-c18c5a3b/run.json",
+    "harness/state/active-task.json",
+    "harness/state/project-state.json"
+  ],
+  "execution": {
+    "ok": true,
+    "manual_required": false,
+    "commands": [
+      {
+        "kind": "execution",
+        "index": 0,
+        "attempt": 0,
+        "name": "doctor",
+        "command": "node harness/runner/harness.mjs doctor",
+        "started_at": "2026-12-05T08:16:12.469Z",
+        "finished_at": "2026-12-05T08:16:12.899Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "{\n  \"ok\": true,\n  \"checked_at\": \"2026-12-05T08:16:12.854Z\",\n  \"root\": \"F:\\\\DATN\\\\harness\",\n  \"checks\": [\n    {\n      \"name\": \"directory:harness/runtime\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/runtime/runs\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/state\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/tasks\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/schemas\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"node_version\",\n      \"ok\": true,\n      \"value\": \"v22.12.0\"\n    },\n    {\n      \"name\": \"tasks:inbox\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:ready\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 5\n    },\n    {\n      \"name\": \"tasks:active\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:blocked\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:done\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 37\n    },\n    {\n      \"name\": \"task_count\",\n      \"ok\": true,\n      \"count\": 42,\n      \"expected_minimum\": 12\n    }\n  ]\n}\n",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/001-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/001-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 1,
+        "attempt": 0,
+        "name": "validate-secrets",
+        "command": "node harness/runner/harness.mjs validate-secrets project/docs/PLAYBOOK.md project/README.md",
+        "started_at": "2026-12-05T08:16:12.909Z",
+        "finished_at": "2026-12-05T08:16:13.228Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "{\n  \"ok\": true,\n  \"findings\": []\n}\n",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/002-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/002-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 2,
+        "attempt": 0,
+        "name": "diff-check",
+        "command": "git diff --check",
+        "started_at": "2026-12-05T08:16:13.236Z",
+        "finished_at": "2026-12-05T08:16:13.461Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "",
+        "stderr": "warning: in the working copy of 'harness/state/active-task.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/state/project-state.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'project/README.md', LF will be replaced by CRLF the next time Git touches it\n",
+        "stdout_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/003-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261205081409-c18c5a3b/commands/003-execution-0.stderr.log"
+      }
+    ]
+  },
+  "validation": {
+    "ok": true,
+    "manual_required": false,
+    "changed_files": [
+      "harness/context/current-state.md",
+      "harness/state/active-task.json",
+      "harness/state/project-state.json",
+      "project/README.md",
+      "harness/runtime/runs/20261205081409-c18c5a3b/events.jsonl",
+      "harness/runtime/runs/20261205081409-c18c5a3b/run.json",
+      "project/docs/PLAYBOOK.md"
+    ],
+    "checks": [
+      {
+        "name": "task_schema",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "scope",
+        "ok": true,
+        "errors": [],
+        "files": [
+          "harness/context/current-state.md",
+          "harness/state/active-task.json",
+          "harness/state/project-state.json",
+          "project/README.md",
+          "harness/runtime/runs/20261205081409-c18c5a3b/events.jsonl",
+          "harness/runtime/runs/20261205081409-c18c5a3b/run.json",
+          "project/docs/PLAYBOOK.md"
+        ]
+      },
+      {
+        "name": "secrets",
+        "ok": true,
+        "findings": []
+      },
+      {
+        "name": "quality",
+        "ok": true,
+        "errors": [],
+        "warnings": [],
+        "findings": []
+      },
+      {
+        "name": "commands",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "event_log",
+        "ok": true,
+        "errors": [],
+        "count": 18
+      }
+    ]
+  },
+  "remaining_risks": [],
+  "evidence": {
+    "required": true,
+    "report": "harness/evidence/task-reports/T-042-20261205081409-c18c5a3b.md",
+    "validation": "harness/evidence/validation/T-042-20261205081409-c18c5a3b.json",
+    "missing": []
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "task_id": "T-043",
+  "run_id": "20261213112208-e4a594b8",
+  "status": "passed",
+  "deliverables": [
+    "project/.dockerignore",
+    "project/apps/api/Dockerfile",
+    "project/apps/api/docker-entrypoint.sh",
+    "project/apps/api/src/config/env.schema.ts",
+    "project/apps/api/src/config/env.schema.spec.ts",
+    "project/apps/api/src/modules/auth/auth-cookie.ts",
+    "project/apps/api/src/modules/auth/auth-cookie.spec.ts",
+    "project/apps/api/src/modules/auth/auth.controller.ts",
+    "project/apps/api/src/app.setup.ts",
+    "project/apps/api/src/main.ts",
+    "project/apps/web/.dockerignore",
+    "project/apps/web/Dockerfile",
+    "project/apps/web/nginx.conf",
+    "project/apps/verifier-web/Dockerfile",
+    "project/apps/verifier-web/nginx.conf",
+    "project/infra/Dockerfile.local-evm",
+    "project/infra/docker-compose.prod.yml",
+    "project/infra/.env.example",
+    "project/docs/DEPLOYMENT.md",
+    "project/docs/PLAYBOOK.md",
+    "project/README.md",
+    "harness/context/current-state.md"
+  ],
+  "checks": {
+    "api_format": "passed",
+    "api_lint": "passed",
+    "api_typecheck": "passed",
+    "api_unit_tests": {
+      "suites_passed": 9,
+      "tests_passed": 44,
+      "passed": true
+    },
+    "api_build": "passed",
+    "web_validate": "passed",
+    "web_build": "passed",
+    "verifier_web_build": "passed",
+    "compose_config": "passed",
+    "docker_live_smoke_evm": {
+      "passed": true,
+      "web_status": 200,
+      "health_mode": "EVM",
+      "swagger_prod_disabled_status": 404,
+      "verifier_web_status": 200,
+      "manual_admin_seed_and_login_httponly": true,
+      "anvil_registry_bytecode_len": 17114,
+      "teardown_clean": true
+    },
+    "harness_validate": {
+      "task_schema": true,
+      "scope": true,
+      "secrets": true,
+      "quality": true,
+      "commands": true,
+      "event_log": true
+    }
+  }
+}

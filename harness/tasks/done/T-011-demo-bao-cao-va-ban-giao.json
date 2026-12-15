@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "id": "T-011",
+  "title": "Demo, báo cáo và bàn giao",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Đóng gói sản phẩm, bằng chứng và câu chuyện demo nhất quán với phạm vi đồ án.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-011-demo-bao-cao-va-ban-giao.json",
+      "harness/tasks/done/T-011-demo-bao-cao-va-ban-giao.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "project/infra/.env",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-010"
+  ],
+  "preconditions": [
+    "Task T-010 đã hoàn thành.",
+    "Foundry (forge/anvil), Docker Desktop, PostgreSQL (5433) và Redis (6379) sẵn sàng."
+  ],
+  "implementation_notes": [
+    "Triển khai project/scripts/run-demo-13-steps.mjs chạy toàn bộ 13 bước demo sống (đăng ký/ủy quyền -> tạo khóa học -> nhập 1.000 học viên -> freeze/publish -> nhận PDF/JSON -> verifier -> sửa tên & 1 byte PDF bị phát hiện -> thu hồi -> tắt API xác minh trực tiếp qua RPC bằng CLI -> dừng/khởi động lại worker đọc bù chống trùng).",
+    "Chạy full Docker Compose smoke test (docker-compose.prod.yml --profile local-evm) kiểm tra health/metrics toàn bộ container và dọn sạch sau kiểm thử.",
+    "Cập nhật README.md, PLAYBOOK.md, DEPLOYMENT.md, api-contract.md, data-model.md và hoàn thiện THESIS_REPORT.md + SLIDE_DECK.md từ mã nguồn và số đo thực."
+  ],
+  "checklist": [
+    "Hoàn thiện script cài đặt, chạy local, Docker Compose (Postgres, Redis, API/Worker/Web), seed data và deploy script.",
+    "Đảm bảo file cấu hình mẫu không chứa secret thật và dọn dữ liệu nhạy cảm khỏi repository.",
+    "Kiểm tra health check cho API, worker và RPC; chuẩn bị backup hoặc fixture cho demo.",
+    "Chạy lại toàn bộ test (contract, API, E2E, CLI) và lưu dữ liệu benchmark A/B/C trước khi khóa phiên bản demo.",
+    "Chạy trọn kịch bản demo 13 bước: đăng ký/ủy quyền ví -> tạo khóa học -> nhập 1.000 học viên -> freeze/publish -> nhận JSON/PDF -> verifier kiểm tra -> phát hiện sửa tên/PDF -> thu hồi -> xác minh khi tắt API chỉ giữ RPC -> restart worker đọc bù chống trùng.",
+    "Hoàn thiện báo cáo và slide: vấn đề/giới hạn, kiến trúc on-chain/off-chain, JCS/Keccak-256/leaf/Merkle, smart contract, receipt/event, verifier độc lập và INDETERMINATE, worker recovery, benchmark A/B/C và hướng phát triển."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Demo end-to-end chạy được từ phát hành đến thu hồi, có ít nhất một luồng xác minh trực tiếp qua RPC, phát hiện JSON/PDF bị sửa, lưu đầy đủ test/benchmark và README hướng dẫn chạy.",
+      "verification": "Đối chiếu checklist, output, test và evidence trong harness/evidence/."
+    }
+  ],
+  "execution_commands": [
+    {
+      "name": "contracts-build-and-abi",
+      "command": "forge build && npm.cmd run check:abi",
+      "cwd": "project/contracts",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-format-lint-typecheck-build",
+      "command": "npm.cmd run format:check && npm.cmd run lint && npm.cmd run typecheck && npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "worker-and-verifier-build",
+      "command": "npm.cmd run build --workspace @certchain/verifier-sdk && npm.cmd run build --workspace @certchain/verifier-cli && npm.cmd --prefix apps/verifier-web run build && npm.cmd run build --workspace @certchain/chain-worker",
+      "cwd": "project",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "web-validate-and-build",
+      "command": "node scripts/validate-web.mjs && npm.cmd run build",
+      "cwd": "project/apps/web",
+      "timeout_ms": 120000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "contracts-tests",
+      "command": "forge test",
+      "cwd": "project/contracts",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "packages-and-worker-tests",
+      "command": "npm.cmd test --workspace @certchain/pdf && npm.cmd test --workspace @certchain/verifier-sdk && npm.cmd test --workspace @certchain/verifier-cli && npm.cmd test --workspace @certchain/chain-worker",
+      "cwd": "project",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-unit-tests",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "api-e2e-tests",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/api",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "demo-13-steps",
+      "command": "node scripts/run-demo-13-steps.mjs",
+      "cwd": "project",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "web-playwright-e2e",
+      "command": "npm.cmd run test:e2e",
+      "cwd": "project/apps/web",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "compose-config",
+      "command": "docker compose --env-file .env.example -f docker-compose.prod.yml --profile local-evm config --quiet",
+      "cwd": "project/infra",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Script demo 13 bước tái lập được (project/scripts/run-demo-13-steps.mjs) và báo cáo kết quả JSON.",
+    "Báo cáo hoàn chỉnh đồ án (project/docs/THESIS_REPORT.md) và bộ slide bảo vệ (project/docs/SLIDE_DECK.md).",
+    "Tài liệu README.md, PLAYBOOK.md, DEPLOYMENT.md, api-contract.md, data-model.md đồng bộ.",
+    "Docker Compose production smoke test pass và hồi quy toàn bộ workspace."
+  ],
+  "out_of_scope": [],
+  "risks": [],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/11-demo-bao-cao-va-ban-giao.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 10",
+  "completed_at": "2026-12-14T18:52:15.382Z"
+}

@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "id": "T-010",
+  "title": "Kiểm thử, benchmark và quan sát",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Tạo bằng chứng định lượng cho tính đúng, hiệu năng và khả năng phục hồi.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "harness/context/architecture.md",
+    "harness/context/conventions.md"
+  ],
+  "target": {
+    "repository": "project",
+    "allowed_paths": [
+      "project/"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/ready/T-010-kiem-thu-benchmark-va-quan-sat.json",
+      "harness/tasks/done/T-010-kiem-thu-benchmark-va-quan-sat.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.local",
+      "project/.env.development",
+      "project/.env.production",
+      "project/.env.test",
+      "project/infra/.env",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-009"
+  ],
+  "preconditions": [
+    "Task T-009 đã hoàn thành.",
+    "Foundry (forge/anvil), Docker PostgreSQL (5433) và Redis (6379) sẵn sàng."
+  ],
+  "implementation_notes": [
+    "Bổ sung ObservabilityModule (Prometheus GET /v1/metrics và structured JSON HTTP logging kèm correlationId, không log secret/PII) cùng project/infra/prometheus.yml.",
+    "Triển khai project/tests/verification-matrix.mjs chạy đủ 17 kịch bản đúng/sai (sửa payload/PDF, sai proof/batch/registry/mạng, hết hạn, thu hồi, RPC timeout, tắt API dùng CLI RPC).",
+    "Triển khai hợp đồng đối chứng benchmark-only PerCredentialRegistry.sol trong project/contracts/test/benchmarks/ (giữ nguyên CertChainRegistry.sol và ABI), script benchmark 3 phương án A/B/C qua kích thước 1..10.000, sinh biểu đồ SVG thuần Node và lập TEST_REPORT.md + BENCHMARK_REPORT.md từ số đo thực."
+  ],
+  "checklist": [
+    "Viết unit test cho credential-core.",
+    "Viết unit/fuzz/invariant test contract.",
+    "Viết API integration test.",
+    "Viết e2e test cho phát hành và xác minh.",
+    "Chạy mọi kịch bản sửa payload/PDF.",
+    "Kiểm thử sai proof, sai batch, sai registry và sai mạng.",
+    "Kiểm thử hết hạn và thu hồi.",
+    "Kiểm thử RPC timeout và API dừng.",
+    "Chạy benchmark ba phương án cùng điều kiện.",
+    "Lưu raw result và script tái chạy.",
+    "Ghi version code, chain, compiler và cấu hình benchmark.",
+    "Thiết lập log, metric và trace tối thiểu."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "Mỗi kết luận trong báo cáo có test hoặc số đo đi kèm. Có thể tái chạy benchmark và giải thích được giới hạn của kết quả.",
+      "verification": "Đối chiếu checklist, output, test và evidence trong harness/evidence/."
+    }
+  ],
+  "quality_profile": "code",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_quality_review_event": true,
+    "require_diff_check": true
+  },
+  "execution_commands": [
+    {
+      "name": "contracts-build-and-abi",
+      "command": "forge build && npm.cmd run check:abi",
+      "cwd": "project/contracts",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-format",
+      "command": "npm.cmd run format:check",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-lint",
+      "command": "npm.cmd run lint",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-typecheck",
+      "command": "npm.cmd run typecheck",
+      "cwd": "project/apps/api",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "api-build",
+      "command": "npm.cmd run build",
+      "cwd": "project/apps/api",
+      "timeout_ms": 120000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "contracts-tests",
+      "command": "forge test",
+      "cwd": "project/contracts",
+      "timeout_ms": 120000
+    },
+    {
+      "name": "api-unit-tests",
+      "command": "npm.cmd test",
+      "cwd": "project/apps/api",
+      "timeout_ms": 180000
+    },
+    {
+      "name": "verification-matrix-17",
+      "command": "node tests/verification-matrix.mjs",
+      "cwd": "project",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "benchmarks-abc",
+      "command": "node benchmarks/run-benchmarks.mjs",
+      "cwd": "project",
+      "timeout_ms": 300000
+    },
+    {
+      "name": "benchmark-charts",
+      "command": "node benchmarks/generate-charts.mjs",
+      "cwd": "project",
+      "timeout_ms": 60000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "Test report (project/docs/TEST_REPORT.md) và test matrix script (project/tests/verification-matrix.mjs).",
+    "Benchmark report và biểu đồ SVG (project/docs/BENCHMARK_REPORT.md, project/benchmarks/results/charts/*.svg).",
+    "Raw data JSON/CSV và script tái lập A/B/C (project/benchmarks/run-benchmarks.mjs).",
+    "ObservabilityModule (/v1/metrics + structured JSON HTTP logging) và infra/prometheus.yml.",
+    "Danh sách lỗi còn tồn tại / giới hạn thử nghiệm."
+  ],
+  "out_of_scope": [],
+  "risks": [
+    "Benchmark Option B (1 giao dịch mỗi chứng chỉ) ở mức 10.000 chứng chỉ có chi phí thời gian lớn nếu gửi tuần tự từng tx qua RPC; cần đo trực tiếp ở 1, 10, 100, 1.000 và ghi rõ phần suy diễn tuyến tính O(n) nếu áp dụng cho 10.000, trong khi Option C đo trực tiếp 100% tới 10.000."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/10-kiem-thu-benchmark-va-quan-sat.md",
+  "manual_validation_required": false,
+  "duration": "Tuần 9",
+  "completed_at": "2026-12-14T18:21:23.406Z"
+}

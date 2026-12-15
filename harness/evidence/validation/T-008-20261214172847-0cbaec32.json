@@ -1,0 +1,51 @@
+{
+  "task_id": "T-008",
+  "run_id": "20261214172847-0cbaec32",
+  "status": "passed",
+  "deliverables": [
+    "project/packages/blockchain/src/types.ts",
+    "project/packages/blockchain/src/evm-blockchain.gateway.ts",
+    "project/packages/blockchain/src/mock-blockchain.gateway.ts",
+    "project/apps/api/prisma/schema.prisma",
+    "project/apps/api/prisma/migrations/20261215010000_add_indexer_checkpoints/migration.sql",
+    "project/apps/api/src/modules/blockchain/chain-queue.port.ts",
+    "project/apps/api/src/modules/blockchain/blockchain.module.ts",
+    "project/apps/api/src/modules/blockchain/chain-submissions.service.ts",
+    "project/workers/chain-worker/",
+    "project/infra/docker-compose.yml",
+    "project/infra/docker-compose.prod.yml",
+    "project/docs/worker-indexer.md",
+    "harness/context/current-state.md"
+  ],
+  "checks": {
+    "blockchain_build": "passed",
+    "worker_build": "passed",
+    "api_format": "passed",
+    "api_lint": "passed",
+    "api_typecheck": "passed",
+    "api_unit_tests": "passed",
+    "api_build": "passed",
+    "api_e2e_tests": "passed",
+    "worker_unit_tests": {
+      "passed": true,
+      "tests_passed": 3
+    },
+    "worker_live_recovery_e2e": {
+      "passed": true,
+      "indexed_events": 5,
+      "batch2_confirmed_via_backfill": true,
+      "cred1_revoked_via_backfill": true,
+      "resync_new_events": 0
+    },
+    "compose_config": "passed",
+    "diff_check": "passed",
+    "harness_validate": {
+      "task_schema": true,
+      "scope": true,
+      "secrets": true,
+      "quality": true,
+      "commands": true,
+      "event_log": true
+    }
+  }
+}

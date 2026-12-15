@@ -1,0 +1,74 @@
+{
+  "task_id": "T-011",
+  "run_id": "20261214182156-244ade70",
+  "status": "passed",
+  "deliverables": [
+    "project/scripts/run-demo-13-steps.mjs",
+    "project/benchmarks/results/demo-13-steps-report.json",
+    "project/docs/THESIS_REPORT.md",
+    "project/docs/SLIDE_DECK.md",
+    "project/README.md",
+    "project/docs/PLAYBOOK.md",
+    "project/docs/DEPLOYMENT.md",
+    "project/docs/data-model.md",
+    "project/docs/api-contract.md",
+    "harness/context/current-state.md"
+  ],
+  "checks": {
+    "contracts_build_and_abi": "passed",
+    "api_format_lint_typecheck_build": "passed",
+    "worker_and_verifier_build": "passed",
+    "web_validate_and_build": "passed",
+    "contracts_tests": {
+      "passed": true,
+      "suites_passed": 4,
+      "tests_passed": 16
+    },
+    "packages_and_worker_tests": {
+      "passed": true,
+      "pdf_passed": 2,
+      "verifier_sdk_passed": 14,
+      "verifier_cli_passed": 4,
+      "chain_worker_passed": 3
+    },
+    "api_unit_tests": {
+      "passed": true,
+      "suites_passed": 10,
+      "tests_passed": 47
+    },
+    "api_e2e_tests": {
+      "passed": true,
+      "suites_passed": 4,
+      "tests_passed": 23
+    },
+    "demo_13_steps": {
+      "passed": true,
+      "steps_passed": 13,
+      "batch_entry_count": 1000,
+      "duplicate_events_created": 0
+    },
+    "web_playwright_e2e": {
+      "passed": true,
+      "tests_passed": 2
+    },
+    "docker_compose_smoke": {
+      "passed": true,
+      "healthy_services": 7,
+      "contract_deployer_exit_code": 0,
+      "web_status": 200,
+      "verifier_web_status": 200,
+      "api_health_mode": "EVM",
+      "worker_metrics_ok": true
+    },
+    "compose_config": "passed",
+    "diff_check": "passed",
+    "harness_validate": {
+      "task_schema": true,
+      "scope": true,
+      "secrets": true,
+      "quality": true,
+      "commands": true,
+      "event_log": true
+    }
+  }
+}
