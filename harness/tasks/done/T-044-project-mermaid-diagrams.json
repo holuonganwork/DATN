@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "id": "T-044",
+  "title": "Vẽ bộ sơ đồ Mermaid hệ thống CertChain, lưu markdown, commit và push",
+  "status": "done",
+  "priority": "medium",
+  "objective": "Tạo project/docs/DIAGRAMS.md tổng hợp 10 sơ đồ Mermaid quan trọng của dự án, gắn liên kết vào project/README.md, hoàn tất kiểm soát harness rồi git commit và git push lên origin/Build-BE.",
+  "context_files": [
+    "harness/context/project-brief.md",
+    "harness/context/scope.md",
+    "harness/context/current-state.md",
+    "project/docs/PLAYBOOK.md",
+    "project/docs/architecture.md",
+    "project/docs/data-model.md",
+    "project/docs/use-cases.md",
+    "project/docs/worker-indexer.md",
+    "project/docs/independent-verifier.md",
+    "project/docs/DEPLOYMENT.md",
+    "project/apps/api/prisma/schema.prisma",
+    "project/contracts/src/CertChainRegistry.sol"
+  ],
+  "target": {
+    "repository": "workspace",
+    "allowed_paths": [
+      "project/docs/DIAGRAMS.md",
+      "project/README.md"
+    ],
+    "harness_write_paths": [
+      "harness/tasks/inbox/T-044-project-mermaid-diagrams.md",
+      "harness/tasks/ready/T-044-project-mermaid-diagrams.json",
+      "harness/tasks/done/T-044-project-mermaid-diagrams.json",
+      "harness/state/",
+      "harness/evidence/",
+      "harness/runtime/",
+      "harness/context/current-state.md"
+    ],
+    "forbidden_paths": [
+      "project/.env",
+      "project/.env.*",
+      "**/private-key*",
+      "**/*secret*"
+    ]
+  },
+  "dependencies": [
+    "T-042",
+    "T-043",
+    "T-008",
+    "T-009",
+    "T-010",
+    "T-011"
+  ],
+  "preconditions": [
+    "3 quyết định GRILL (Q1-Q3) đã được người dùng đồng ý và ghi tại harness/tasks/inbox/T-044-project-mermaid-diagrams.md."
+  ],
+  "implementation_notes": [
+    "Bám sát 100% mã nguồn thực tế hiện có trong project/ (T-001 -> T-043).",
+    "Dùng cú pháp Mermaid chuẩn tương thích GitHub/VS Code (bọc ngoặc kép cho label có ký tự đặc biệt).",
+    "Kiểm tra toàn bộ link tương đối trong project/docs/DIAGRAMS.md đều tồn tại."
+  ],
+  "checklist": [
+    "Tạo project/docs/DIAGRAMS.md với đủ 10 nhóm sơ đồ Mermaid bằng tiếng Việt.",
+    "Cập nhật project/README.md để liên kết tới docs/DIAGRAMS.md.",
+    "Cập nhật harness/context/current-state.md và kiểm tra link tương đối, secrets, git diff --check.",
+    "Chạy execute, ghi nhận quality_reviewed, validate và finalize --mark-done.",
+    "Tạo commit docs(diagrams) và chore(harness), sau đó git push origin Build-BE."
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "description": "project/docs/DIAGRAMS.md bao phủ đủ 10 sơ đồ Mermaid quan trọng, cú pháp hợp lệ, đối chiếu đúng schema, smart contract, API, worker và deployment.",
+      "verification": "Kiểm tra trực tiếp số lượng block Mermaid, cân bằng fence và kiểm tra tồn tại mọi link tương đối."
+    },
+    {
+      "id": "AC-2",
+      "description": "project/README.md liên kết tới docs/DIAGRAMS.md và harness/context/current-state.md ghi nhận hoàn tất T-044.",
+      "verification": "Đọc project/README.md và harness/context/current-state.md."
+    },
+    {
+      "id": "AC-3",
+      "description": "Doctor, validate-secrets, git diff --check, quality_reviewed, validate, finalize --mark-done, git commit và git push origin Build-BE thành công.",
+      "verification": "Chạy validation commands, harness finalize, git status và git push."
+    }
+  ],
+  "quality_profile": "docs",
+  "quality_gates": {
+    "require_validation_commands": true,
+    "require_evidence": true,
+    "require_diff_check": true,
+    "require_quality_review_event": true
+  },
+  "execution_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-secrets",
+      "command": "node harness/runner/harness.mjs validate-secrets project/docs/DIAGRAMS.md project/README.md",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "validation_commands": [
+    {
+      "name": "doctor",
+      "command": "node harness/runner/harness.mjs doctor",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "validate-secrets",
+      "command": "node harness/runner/harness.mjs validate-secrets project/docs/DIAGRAMS.md project/README.md",
+      "cwd": ".",
+      "timeout_ms": 30000
+    },
+    {
+      "name": "diff-check",
+      "command": "git diff --check",
+      "cwd": ".",
+      "timeout_ms": 30000
+    }
+  ],
+  "deliverables": [
+    "project/docs/DIAGRAMS.md",
+    "project/README.md",
+    "harness/context/current-state.md",
+    "Báo cáo và bằng chứng harness cho T-044"
+  ],
+  "out_of_scope": [
+    "Sửa mã nguồn ứng dụng, smart contract hoặc schema DB",
+    "Thay đổi kiến trúc hay cấu hình triển khai"
+  ],
+  "risks": [
+    "Sai cú pháp Mermaid khi label chứa ngoặc đơn, dấu hai chấm hoặc dấu gạch chéo.",
+    "Link tương đối sai đường dẫn hoặc xung đột push trên nhánh Build-BE."
+  ],
+  "retry_policy": {
+    "max_retries": 2,
+    "retry_failed_commands": true
+  },
+  "completion_report": {
+    "required": [
+      "files_changed",
+      "commands_run",
+      "validation_results",
+      "remaining_risks"
+    ]
+  },
+  "source_document": "harness/tasks/inbox/T-044-project-mermaid-diagrams.md",
+  "manual_validation_required": false,
+  "completed_at": "2026-12-15T02:01:10.847Z"
+}
