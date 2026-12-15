@@ -14,6 +14,7 @@ export const CONSOLE_ROUTES: Record<ConsolePage, string> = {
   catalog: "/console/catalog",
   admin: "/console/admin",
   events: "/console/audit",
+  holder: "/console/my-credentials",
 };
 
 export const LOGIN_ROUTE = "/login";
@@ -23,13 +24,20 @@ export const ROLE_ALLOWED_CONSOLE_PAGES: Record<UserRole, readonly ConsolePage[]
   ISSUER_OPERATOR: ["overview", "batches", "credentials", "catalog"],
   ISSUER_APPROVER: ["overview", "batches", "credentials", "catalog"],
   AUDITOR: ["events", "overview"],
+  HOLDER: ["holder"],
 };
 
 export const canAccessConsolePage = (role: UserRole, page: ConsolePage): boolean =>
   ROLE_ALLOWED_CONSOLE_PAGES[role].includes(page);
 
 export const getDefaultConsolePage = (role: UserRole): ConsolePage =>
-  role === "SYSTEM_ADMIN" ? "admin" : role === "AUDITOR" ? "events" : "overview";
+  role === "SYSTEM_ADMIN"
+    ? "admin"
+    : role === "AUDITOR"
+      ? "events"
+      : role === "HOLDER"
+        ? "holder"
+        : "overview";
 
 export const getDefaultConsoleRoute = (role: UserRole): string =>
   CONSOLE_ROUTES[getDefaultConsolePage(role)];

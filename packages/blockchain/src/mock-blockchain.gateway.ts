@@ -1,5 +1,7 @@
 import {
   BlockchainGateway,
+  DecodedChainEvent,
+  GetRegistryEventsInput,
   OnChainBatchState,
   OnChainRevocationState,
   VerifySubmissionInput,
@@ -30,6 +32,7 @@ export class MockBlockchainGateway implements BlockchainGateway {
   private readonly authorizedWallets = new Map<string, string>();
   private readonly batches = new Map<string, MockBatchRecord>();
   private readonly revocations = new Map<string, number>();
+  private readonly eventLogs: DecodedChainEvent[] = [];
 
   setScenario(scenario: MockScenario): void {
     this.scenario = scenario;
@@ -41,6 +44,23 @@ export class MockBlockchainGateway implements BlockchainGateway {
     this.authorizedWallets.clear();
     this.batches.clear();
     this.revocations.clear();
+    this.eventLogs.length = 0;
+  }
+
+  advanceBlock(steps = 1): number {
+    this.blockCounter += steps;
+    return this.blockCounter;
+  }
+
+  seedEvent(event: DecodedChainEvent): void {
+    this.eventLogs.push({
+      ...event,
+      contractAddress: event.contractAddress.toLowerCase(),
+      txHash: event.txHash.toLowerCase(),
+    });
+    if (event.blockNumber > this.blockCounter) {
+      this.blockCounter = event.blockNumber;
+    }
   }
 
   authorizeWallet(issuerId: string, walletAddress: string): void {
@@ -141,6 +161,32 @@ export class MockBlockchainGateway implements BlockchainGateway {
     };
   }
 
+  async getLatestBlockNumber(_chainId: number): Promise<number> {
+    if (this.scenario === "rpc-unavailable" || this.scenario === "timeout") {
+      throw new Error("Mock RPC timeout / unavailable");
+    }
+    return this.blockCounter;
+  }
+
+  async getRegistryEvents(input: GetRegistryEventsInput): Promise<DecodedChainEvent[]> {
+    if (this.scenario === "rpc-unavailable" || this.scenario === "timeout") {
+      throw new Error("Mock RPC timeout / unavailable");
+    }
+    if (input.toBlock < input.fromBlock) {
+      return [];
+    }
+    const targetContract = input.registryAddress.toLowerCase();
+    return this.eventLogs
+      .filter(
+        (ev) =>
+          ev.chainId === input.chainId &&
+          ev.contractAddress.toLowerCase() === targetContract &&
+          ev.blockNumber >= input.fromBlock &&
+          ev.blockNumber <= input.toBlock,
+      )
+      .sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+  }
+
   async verifyTransactionSubmission(input: VerifySubmissionInput): Promise<VerifySubmissionResult> {
     if (this.scenario === "timeout" || this.scenario === "rpc-unavailable") {
       return {
@@ -221,6 +267,7 @@ export class MockBlockchainGateway implements BlockchainGateway {
         publishedBy: actorWallet,
         publishedAt: nowSec,
       });
+      this.eventLogs.push(event);
 
       const events = this.scenario === "duplicate-event" ? [event, { ...event }] : [event];
 
@@ -255,6 +302,7 @@ export class MockBlockchainGateway implements BlockchainGateway {
     };
 
     this.revocations.set(`${input.batchId}:${targetLeaf}`, nowSec);
+    this.eventLogs.push(revokeEvent);
 
     return {
       status: "CONFIRMED",

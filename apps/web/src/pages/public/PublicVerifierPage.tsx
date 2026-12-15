@@ -140,12 +140,11 @@ export function PublicVerifierView({
                 </div>
 
                 <div className="upload-box">
-                  <span className="eyebrow">PHƯƠNG THỨC 3: TÍNH BĂM FILE PDF (HIỂN THỊ)</span>
-                  <h3>Tính mã băm SHA-256 của file PDF</h3>
+                  <span className="eyebrow">PHƯƠNG THỨC 3: ĐỐI CHIẾU TOÀN VẸN FILE PDF</span>
+                  <h3>Kiểm tra mã băm SHA-256 của tệp PDF</h3>
                   <p>
-                    Tính hàm băm SHA-256 trên trình duyệt để tham chiếu thủ công. Khi chưa bật kiểm
-                    tra file đính kèm, bước <code>pdf_sha256</code> trả trạng thái{" "}
-                    <code>SKIPPED</code>.
+                    Tính SHA-256 cục bộ trên trình duyệt (không tải file lên server) và gửi mã băm tới
+                    <code>POST /v1/verifications</code> để đối chiếu <code>pdf_sha256</code>.
                   </p>
                   <div className="button-row">
                     <label className="file-upload-btn">

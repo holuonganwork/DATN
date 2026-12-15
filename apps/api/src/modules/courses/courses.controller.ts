@@ -38,12 +38,14 @@ export class CoursesController {
   }
 
   @Get()
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Danh sách khóa học trong phạm vi tổ chức" })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListCoursesQueryDto) {
     return this.coursesService.findAll(user, query);
   }
 
   @Get(":id")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Chi tiết khóa học" })
   getOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.coursesService.findOne(user, id);

@@ -16,6 +16,7 @@ import { UpdateUserDto } from "./dto/update-user.dto";
 export interface UserResponse {
   id: string;
   organizationId: string | null;
+  learnerId: string | null;
   email: string;
   displayName: string;
   role: Role;
@@ -28,6 +29,7 @@ export interface UserResponse {
 const mapUser = (user: User): UserResponse => ({
   id: user.id,
   organizationId: user.organizationId,
+  learnerId: user.learnerId ?? null,
   email: user.email,
   displayName: user.displayName,
   role: user.role,
@@ -55,6 +57,12 @@ export class UsersService {
     const email = dto.email.trim().toLowerCase();
     const displayName = normalizeText(dto.displayName);
     const organizationId = await this.validateRoleAndOrg(dto.role, dto.organizationId ?? null);
+    const learnerId = await this.validateLearnerLink(
+      dto.role,
+      organizationId,
+      dto.learnerId ?? null,
+      null,
+    );
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -73,6 +81,7 @@ export class UsersService {
           displayName,
           role: dto.role,
           organizationId,
+          learnerId,
         },
       });
       await this.auditService.record(tx, {
@@ -131,6 +140,13 @@ export class UsersService {
     const nextOrgId =
       dto.organizationId !== undefined ? dto.organizationId : existing.organizationId;
     const validatedOrgId = await this.validateRoleAndOrg(nextRole, nextOrgId);
+    const nextLearnerIdInput = dto.learnerId !== undefined ? dto.learnerId : existing.learnerId;
+    const validatedLearnerId = await this.validateLearnerLink(
+      nextRole,
+      validatedOrgId,
+      nextLearnerIdInput,
+      existing.id,
+    );
     const nextPasswordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -142,6 +158,9 @@ export class UsersService {
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(dto.organizationId !== undefined || dto.role !== undefined
             ? { organizationId: validatedOrgId }
+            : {}),
+          ...(dto.learnerId !== undefined || dto.role !== undefined
+            ? { learnerId: validatedLearnerId }
             : {}),
           ...(nextPasswordHash ? { passwordHash: nextPasswordHash } : {}),
         },
@@ -202,5 +221,51 @@ export class UsersService {
     }
 
     return org.id;
+  }
+
+  private async validateLearnerLink(
+    role: Role,
+    organizationId: string | null,
+    learnerId: string | null,
+    currentUserId: string | null,
+  ): Promise<string | null> {
+    if (role !== Role.HOLDER) {
+      if (learnerId) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          ERROR_CODES.VALIDATION_ERROR,
+          "Chỉ tài khoản HOLDER mới gắn được learnerId",
+        );
+      }
+      return null;
+    }
+
+    if (!learnerId || !organizationId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ERROR_CODES.VALIDATION_ERROR,
+        "Vai trò HOLDER bắt buộc phải gắn organizationId và learnerId",
+      );
+    }
+
+    const learner = await this.prisma.learner.findUnique({ where: { id: learnerId } });
+    if (!learner || learner.organizationId !== organizationId) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        "Không tìm thấy hồ sơ học viên trong tổ chức",
+      );
+    }
+
+    const linkedUser = await this.prisma.user.findUnique({ where: { learnerId } });
+    if (linkedUser && linkedUser.id !== currentUserId) {
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        "Hồ sơ học viên này đã được liên kết với tài khoản khác",
+      );
+    }
+
+    return learner.id;
   }
 }

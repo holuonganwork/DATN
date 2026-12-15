@@ -41,7 +41,7 @@ erDiagram
 
 `id`, `organization_id?`, `email_or_subject`, `role`, `status`, `created_at`, `last_seen_at`.
 
-Role MVP: `SYSTEM_ADMIN`, `ISSUER_OPERATOR`, `ISSUER_APPROVER`, `AUDITOR`. Policy luôn kiểm tra cả role và organization scope.
+Role MVP: `SYSTEM_ADMIN`, `ISSUER_OPERATOR`, `ISSUER_APPROVER`, `AUDITOR`, `HOLDER` (liên kết bắt buộc `learner_id`). Policy luôn kiểm tra cả role, `organization_id` và `learner_id` cho học viên.
 
 ### `issuer_wallets`
 
@@ -69,21 +69,27 @@ Unique `(organization_id, idempotency_key)` ở bảng command/operation. `merkl
 
 ### `batch_entries`
 
-`id`, `batch_id`, `learner_id`, `result`, `issued_at`, `expires_at?`, `nonce`, `validation_status`, `validation_errors`, `pdf_object_key?`, `pdf_sha256?`, `payload_json`, `payload_digest?`, `leaf?`, `proof_json?`.
+`id`, `batch_id`, `learner_id`, `credential_code?`, `result`, `issued_at`, `expires_at?`, `nonce`, `validation_status`, `validation_errors`, `pdf_object_key?`, `pdf_sha256?`, `payload_json`, `payload_digest?`, `leaf?`, `proof_json?`.
 
 Unique `(batch_id, learner_id)` hoặc khóa nghiệp vụ được quy định trong import. `payload_json` là snapshot canonical ngoài chain; proof không nằm trong payload dùng tạo digest.
 
 ### `credentials`
 
-`id`, `batch_id`, `batch_entry_id`, `learner_id`, `credential_code`, `status`, `payload_digest`, `leaf`, `pdf_sha256?`, `package_object_key?`, `issued_at?`, `expires_at?`, `revoked_at?`, `revocation_reason?`, `reissued_from_id?`, timestamps.
+`id`, `batch_id`, `batch_entry_id`, `learner_id`, `credential_code`, `status`, `payload_digest`, `leaf`, `pdf_object_key?`, `pdf_sha256?`, `package_object_key?`, `issued_at?`, `expires_at?`, `revoked_at?`, `revocation_reason?`, `reissued_from_id?`, timestamps.
 
 Unique `credential_code`, unique `(batch_id, leaf)`. Status: `PREPARED | ISSUED | REVOKED | SUPERSEDED`.
 
 ### `blockchain_transactions`
 
-`id`, `operation`, `chain_id`, `registry_address`, `organization_id`, `batch_id?`, `credential_id?`, `idempotency_key`, `tx_hash?`, `status`, `block_number?`, `receipt_json?`, `failure_code?`, timestamps.
+`id`, `operation`, `chain_id`, `registry_address`, `organization_id`, `batch_id?`, `credential_id?`, `idempotency_key`, `tx_hash?`, `status`, `retry_count`, `correlation_id?`, `block_number?`, `receipt_json?`, `failure_code?`, timestamps.
 
 Status: `CREATED | AWAITING_SIGNATURE | SUBMITTED | CONFIRMED | FAILED | UNKNOWN`. Unique `(chain_id, registry_address, idempotency_key)` và nếu có tx hash thì unique `(chain_id, tx_hash)`.
+
+### `indexer_checkpoints`
+
+`id`, `chain_id`, `contract_address`, `last_processed_block`, `last_processed_log_index`, `updated_at`.
+
+Unique `(chain_id, contract_address)` giúp Worker/Indexer tiếp tục quét event chính xác sau sự cố mà không bỏ sót hoặc lặp lại sự kiện đã xử lý.
 
 ### `chain_events`
 

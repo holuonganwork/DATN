@@ -22,8 +22,10 @@ export class VerificationController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 60, ttl: 60000 } })
-  @ApiOperation({ summary: "Xác thực gói JSON chứng chỉ (payload + anchor + Merkle proof)" })
+  @ApiOperation({
+    summary: "Xác thực gói JSON chứng chỉ (payload + anchor + Merkle proof + tùy chọn PDF SHA-256)",
+  })
   verifyPackage(@Body() dto: VerifyPackageDto) {
-    return this.verificationService.verifyPackage(dto.package);
+    return this.verificationService.verifyPackage(dto.package, dto.pdfSha256);
   }
 }

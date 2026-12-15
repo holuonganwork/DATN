@@ -81,7 +81,20 @@ export interface BlockchainTxVerifier {
   verifyTransactionSubmission(input: VerifySubmissionInput): Promise<VerifySubmissionResult>;
 }
 
+export interface GetRegistryEventsInput {
+  chainId: number;
+  registryAddress: string;
+  fromBlock: number;
+  toBlock: number;
+}
+
+export interface BlockchainEventReader {
+  getLatestBlockNumber(chainId: number): Promise<number>;
+  getRegistryEvents(input: GetRegistryEventsInput): Promise<DecodedChainEvent[]>;
+}
+
 export interface BlockchainGateway
   extends BlockchainWalletReader,
     BlockchainStateReader,
-    BlockchainTxVerifier {}
+    BlockchainTxVerifier,
+    BlockchainEventReader {}

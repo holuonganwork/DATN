@@ -33,6 +33,7 @@ export class ChainSubmissionsController {
   }
 
   @Get(":id")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Tra cứu trạng thái giao dịch blockchain đã ghi nhận" })
   getOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.chainSubmissionsService.findOne(user, id);

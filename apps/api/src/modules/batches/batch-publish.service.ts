@@ -20,6 +20,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
 import { ISSUANCE_PORT, IssuancePort } from "../issuance/issuance.port";
+import { MetricsService } from "../observability/metrics.service";
 import { BatchResponse, mapBatch, runPolicy } from "./batch.mapper";
 import { assertBatchPublishable } from "./batch.policy";
 
@@ -37,6 +38,8 @@ export class BatchPublishService {
     @Optional()
     @Inject(ID_GENERATOR_PORT)
     private readonly idGenerator: IdGenerator = new UlidGenerator(),
+    @Optional()
+    private readonly metricsService?: MetricsService,
   ) {}
 
   async publish(
@@ -157,6 +160,7 @@ export class BatchPublishService {
             },
           });
 
+          this.metricsService?.recordBatchPublished(receipt.mode);
           return mapBatch(confirmed, confirmed.entries);
         }
 

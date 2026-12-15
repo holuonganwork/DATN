@@ -9,6 +9,7 @@ import { ERROR_CODES } from "../../common/errors/error-codes";
 import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { BLOCKCHAIN_GATEWAY } from "../blockchain/blockchain.tokens";
+import { MetricsService } from "../observability/metrics.service";
 import {
   computeLeafHash,
   computePayloadDigest,
@@ -87,6 +88,8 @@ export class VerificationService {
     @Optional()
     @Inject(BLOCKCHAIN_GATEWAY)
     private readonly blockchainGateway?: BlockchainStateReader,
+    @Optional()
+    private readonly metricsService?: MetricsService,
   ) {}
 
   async verifyByCode(code: string) {
@@ -158,7 +161,10 @@ export class VerificationService {
     };
   }
 
-  async verifyPackage(rawPackage: unknown): Promise<VerificationReportResponse> {
+  async verifyPackage(
+    rawPackage: unknown,
+    submittedPdfSha256?: string,
+  ): Promise<VerificationReportResponse> {
     const serializedBytes = Buffer.byteLength(JSON.stringify(rawPackage ?? {}), "utf8");
     if (serializedBytes > MAX_PACKAGE_BYTES) {
       throw new AppError(
@@ -171,6 +177,7 @@ export class VerificationService {
     const verifiedAt = this.clock.now().toISOString();
     const parsed = CredentialPackageSchema.safeParse(rawPackage);
     if (!parsed.success) {
+      this.metricsService?.recordVerification("INVALID");
       return {
         result: "INVALID",
         checks: [
@@ -553,13 +560,43 @@ export class VerificationService {
       });
     }
 
-    checks.push({
-      name: "pdf_sha256",
-      key: "pdf_sha256",
-      label: "Đối chiếu tệp PDF",
-      status: "SKIPPED",
-      detail: "Chưa bật kiểm tra tệp PDF trong phạm vi hiện tại",
-    });
+    let pdfFailed = false;
+    const normalizedSubmittedPdf = submittedPdfSha256?.trim().toLowerCase();
+    if (!normalizedSubmittedPdf) {
+      checks.push({
+        name: "pdf_sha256",
+        key: "pdf_sha256",
+        label: "Đối chiếu tệp PDF",
+        status: "SKIPPED",
+        detail: "Không đính kèm mã băm PDF để đối chiếu",
+      });
+    } else if (!pkg.payload.pdfSha256) {
+      pdfFailed = true;
+      checks.push({
+        name: "pdf_sha256",
+        key: "pdf_sha256",
+        label: "Đối chiếu tệp PDF",
+        status: "FAIL",
+        detail: "Gói chứng chỉ không có cam kết pdfSha256 để đối chiếu tệp PDF",
+      });
+    } else if (pkg.payload.pdfSha256.toLowerCase() === normalizedSubmittedPdf) {
+      checks.push({
+        name: "pdf_sha256",
+        key: "pdf_sha256",
+        label: "Đối chiếu tệp PDF",
+        status: "PASS",
+        detail: "SHA-256 tệp PDF khớp hoàn toàn với cam kết trong payload",
+      });
+    } else {
+      pdfFailed = true;
+      checks.push({
+        name: "pdf_sha256",
+        key: "pdf_sha256",
+        label: "Đối chiếu tệp PDF",
+        status: "FAIL",
+        detail: "SHA-256 tệp PDF không khớp cam kết trong payload (tệp bị chỉnh sửa hoặc sai tệp)",
+      });
+    }
 
     const result = this.computeOverallResult({
       dbUnavailable,
@@ -567,6 +604,7 @@ export class VerificationService {
       anchorTrusted,
       leafMatched,
       merkleValid,
+      pdfFailed,
       onChainChecked,
       onChainOk,
       onChainRevoked,
@@ -577,6 +615,8 @@ export class VerificationService {
       revocationOk,
       expired,
     });
+
+    this.metricsService?.recordVerification(result);
 
     return {
       result,
@@ -595,6 +635,7 @@ export class VerificationService {
     anchorTrusted: boolean;
     leafMatched: boolean;
     merkleValid: boolean;
+    pdfFailed: boolean;
     onChainChecked: boolean;
     onChainOk: boolean;
     onChainRevoked: boolean;
@@ -608,7 +649,7 @@ export class VerificationService {
     if (input.dbUnavailable || input.chainUnavailable) {
       return "INDETERMINATE";
     }
-    if (!input.anchorTrusted || !input.leafMatched || !input.merkleValid) {
+    if (!input.anchorTrusted || !input.leafMatched || !input.merkleValid || input.pdfFailed) {
       return "INVALID";
     }
     if (input.onChainChecked && !input.onChainOk) {

@@ -4,7 +4,6 @@ import path from "node:path";
 import test from "node:test";
 import {
   MockBlockchainGateway,
-  type BlockchainGateway,
   type BlockchainStateReader,
 } from "@certchain/blockchain";
 import {
@@ -274,22 +273,14 @@ test("11. RPC timeout or unavailable returns INCOMPLETE and never turns into VAL
 
 test("12. RPC returning wrong chainId (CHAIN_MISMATCH) returns INVALID", async () => {
   const pkg = readFixtureJson("valid-package.json");
-  const mismatchGateway: BlockchainGateway = {
+  const mismatchGateway: BlockchainStateReader = {
     mode: "EVM",
-    isAuthorizedWallet: async () => false,
-    getAuthorizedWallet: async () => null,
     getOnChainBatch: async () => {
       throw new Error("CHAIN_MISMATCH: RPC chainId=1 does not match expected 31337");
     },
     isLeafRevoked: async () => {
       throw new Error("CHAIN_MISMATCH: RPC chainId=1 does not match expected 31337");
     },
-    verifyTransactionSubmission: async () => ({
-      status: "FAILED",
-      blockNumber: null,
-      confirmedAt: null,
-      events: [],
-    }),
   };
 
   const report = await verifyCredentialPackage({

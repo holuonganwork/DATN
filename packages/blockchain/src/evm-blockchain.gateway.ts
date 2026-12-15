@@ -10,6 +10,7 @@ import { normalizeEvmAddress, normalizeHex32 } from "./calldata";
 import {
   BlockchainGateway,
   DecodedChainEvent,
+  GetRegistryEventsInput,
   OnChainBatchState,
   OnChainRevocationState,
   VerifySubmissionInput,
@@ -44,6 +45,7 @@ export class EvmBlockchainGateway implements BlockchainGateway {
 
   constructor(options: EvmBlockchainGatewayOptions) {
     this.client = createPublicClient({
+      cacheTime: 0,
       transport: http(options.rpcUrl, {
         timeout: options.timeoutMs ?? 10000,
         retryCount: 1,
@@ -133,6 +135,50 @@ export class EvmBlockchainGateway implements BlockchainGateway {
       revoked: timestamp > 0,
       revokedAt: timestamp,
     };
+  }
+
+  async getLatestBlockNumber(chainId: number): Promise<number> {
+    await this.ensureChainMatches(chainId);
+    const blockNumber = await this.client.getBlockNumber();
+    return Number(blockNumber);
+  }
+
+  async getRegistryEvents(input: GetRegistryEventsInput): Promise<DecodedChainEvent[]> {
+    await this.ensureChainMatches(input.chainId);
+    if (input.toBlock < input.fromBlock) {
+      return [];
+    }
+    const registryAddress = normalizeEvmAddress(input.registryAddress);
+    const expectedRegistry = registryAddress.toLowerCase();
+    const logs = await this.client.getLogs({
+      address: registryAddress,
+      fromBlock: BigInt(input.fromBlock),
+      toBlock: BigInt(input.toBlock),
+    });
+
+    const events: DecodedChainEvent[] = [];
+    for (const log of logs) {
+      if (!log.transactionHash || log.blockNumber === null || log.logIndex === null) {
+        continue;
+      }
+      const decoded = this.decodeSingleLog(
+        input.chainId,
+        expectedRegistry,
+        log.transactionHash,
+        Number(log.blockNumber),
+        {
+          address: log.address,
+          data: log.data,
+          topics: log.topics,
+          logIndex: Number(log.logIndex),
+        },
+      );
+      if (decoded) {
+        events.push(decoded);
+      }
+    }
+
+    return events.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
   }
 
   async verifyTransactionSubmission(input: VerifySubmissionInput): Promise<VerifySubmissionResult> {
@@ -250,29 +296,48 @@ export class EvmBlockchainGateway implements BlockchainGateway {
   ): DecodedChainEvent[] {
     const events: DecodedChainEvent[] = [];
     for (const log of logs) {
-      if (log.address.toLowerCase() !== expectedRegistry || log.topics.length === 0) {
-        continue;
-      }
-      try {
-        const decoded = decodeEventLog({
-          abi: CERTCHAIN_REGISTRY_ABI,
-          data: log.data,
-          topics: log.topics,
-        });
-        events.push({
-          chainId,
-          contractAddress: expectedRegistry,
-          blockNumber,
-          txHash: txHash.toLowerCase(),
-          logIndex: Number(log.logIndex),
-          eventName: decoded.eventName,
-          payload: sanitizeJsonValue(decoded.args) as Record<string, unknown>,
-        });
-      } catch {
-        // Ignore non-matching logs from the same transaction.
+      const decoded = this.decodeSingleLog(chainId, expectedRegistry, txHash, blockNumber, log);
+      if (decoded) {
+        events.push(decoded);
       }
     }
     return events;
+  }
+
+  private decodeSingleLog(
+    chainId: number,
+    expectedRegistry: string,
+    txHash: string,
+    blockNumber: number,
+    log: {
+      address: string;
+      data: `0x${string}`;
+      topics: [] | [`0x${string}`, ...`0x${string}`[]];
+      logIndex: number;
+    },
+  ): DecodedChainEvent | null {
+    if (log.address.toLowerCase() !== expectedRegistry || log.topics.length === 0) {
+      return null;
+    }
+    try {
+      const decoded = decodeEventLog({
+        abi: CERTCHAIN_REGISTRY_ABI,
+        data: log.data,
+        topics: log.topics,
+      });
+      return {
+        chainId,
+        contractAddress: expectedRegistry,
+        blockNumber,
+        txHash: txHash.toLowerCase(),
+        logIndex: Number(log.logIndex),
+        eventName: decoded.eventName,
+        payload: sanitizeJsonValue(decoded.args) as Record<string, unknown>,
+      };
+    } catch {
+      // Ignore non-matching logs from the same transaction.
+      return null;
+    }
   }
 
   private verifyPublishEvents(

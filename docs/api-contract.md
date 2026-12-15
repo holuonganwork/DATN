@@ -120,6 +120,16 @@ Trong pha off-chain trước khi tích hợp smart contract (`T-005`), API tại
 - Triển khai nhập hàng loạt CSV/JSON (tối đa 5 MB / 2.000 dòng, trả lỗi theo từng dòng) tại `POST /v1/learners/import` và `POST /v1/batches/{id}/entries/import`.
 - `VerificationService` đọc trạng thái batch và thu hồi trực tiếp qua EVM RPC khi `ISSUANCE_MODE=mock|evm`, trả `INDETERMINATE` (`on_chain_anchor: UNAVAILABLE`) nếu RPC lỗi hoặc timeout.
 
+## Phiên bản Hoàn thiện (`T-008` – `T-010`)
+
+- **Worker/Indexer & Queue (`T-008`):** `POST /v1/chain-submissions` đẩy job `tx_<id>` sang hàng đợi BullMQ/Redis (`certchain-publish-tx`, `certchain-revoke-tx`) khi RPC chậm/chờ xác nhận (`HTTP 202`). Worker độc lập (`workers/chain-worker`) cung cấp `GET /health` và `GET /metrics` (`:3001`).
+- **PDF, Storage, Holder Portal & Xác thực PDF (`T-009`):**
+  - `POST /v1/batches/{id}/entries/{entryId}/pdf`: Tải lên bản PDF tùy chỉnh trước khi đóng băng (tối đa `5 MB`, kiểm tra header `%PDF-`; sau `FROZEN` trả `409 BATCH_NOT_MUTABLE`). Mặc định `POST /v1/batches/{id}/validate` tự sinh PDF tiếng Việt A4 gắn QR công khai (`/verify/{code}`) qua `@certchain/pdf`, lưu tại Private Object Storage và nhúng `pdfSha256` vào `payload` trước khi tính Merkle root.
+  - `GET /v1/holder/credentials` (`Role.HOLDER`): Chỉ trả các chứng chỉ đã `CONFIRMED` của `learnerId` gắn với tài khoản đăng nhập.
+  - `GET /v1/credentials/{id}/pdf` (`SYSTEM_ADMIN | ISSUER_* | AUDITOR | HOLDER` — holder chỉ tải bản của chính mình, khác learner trả `403 FORBIDDEN`): Trả tệp `application/pdf` kèm header `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` và `X-CertChain-Pdf-Sha256`.
+  - `POST /v1/verifications`: Hỗ trợ tham số tùy chọn `pdfSha256` (`^0x[a-fA-F0-9]{64}$`); khi truyền, bước `pdf_sha256` đối chiếu thực tế (`PASS` hoặc `FAIL` → `INVALID`); khi không truyền giữ nguyên `SKIPPED`.
+- **Observability (`T-010`):** `GET /v1/metrics` (`@Public()`) xuất metric Prometheus `0.0.4` (`certchain_api_http_requests_total`, `certchain_api_http_request_duration_ms`, `certchain_verifications_total`, `certchain_batches_published_total`).
+
 ## API không được làm
 
 - Không nhận hoặc lưu private key issuer.

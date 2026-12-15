@@ -42,12 +42,14 @@ export class IssuersController {
   }
 
   @Get()
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Danh sách tổ chức phát hành (theo quyền)" })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListIssuersQueryDto) {
     return this.organizationsService.findAll(user, query);
   }
 
   @Get(":id")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Chi tiết tổ chức phát hành" })
   getOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.organizationsService.findOne(user, id);
@@ -78,6 +80,7 @@ export class IssuersController {
   }
 
   @Get(":id/wallets")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Danh sách ví EVM đã gắn cho tổ chức" })
   listWallets(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.organizationsService.listWallets(user, id);

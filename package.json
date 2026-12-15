@@ -4,8 +4,10 @@
   "workspaces": [
     "packages/credential-core",
     "packages/blockchain",
+    "packages/pdf",
     "packages/verifier-sdk",
     "apps/verifier-cli",
-    "apps/api"
+    "apps/api",
+    "workers/chain-worker"
   ]
 }

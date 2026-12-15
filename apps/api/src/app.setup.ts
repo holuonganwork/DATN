@@ -4,7 +4,17 @@ import helmet from "helmet";
 import { AppError } from "./common/errors/app-error";
 import { ERROR_CODES } from "./common/errors/error-codes";
 
-export const configureApp = (app: INestApplication, webOrigin: string): void => {
+export const configureApp = (
+  app: INestApplication,
+  webOrigin: string,
+  trustProxy: boolean | number = false,
+): void => {
+  if (trustProxy !== false) {
+    const httpServer = app.getHttpAdapter().getInstance() as {
+      set?: (setting: string, val: boolean | number) => void;
+    };
+    httpServer.set?.("trust proxy", trustProxy);
+  }
   app.use(helmet());
   app.use(json({ limit: "6mb" }));
   app.use(text({ type: ["text/csv", "text/plain"], limit: "6mb" }));

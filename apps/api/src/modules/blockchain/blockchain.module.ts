@@ -7,6 +7,7 @@ import {
 } from "@certchain/blockchain";
 import { AppEnv } from "../../config/env.schema";
 import { BLOCKCHAIN_GATEWAY } from "./blockchain.tokens";
+import { BullMqChainJobQueue, CHAIN_JOB_QUEUE, NoopChainJobQueue } from "./chain-queue.port";
 import { ChainSubmissionsController } from "./chain-submissions.controller";
 import { ChainSubmissionsService } from "./chain-submissions.service";
 
@@ -30,8 +31,19 @@ import { ChainSubmissionsService } from "./chain-submissions.service";
         return new MockBlockchainGateway();
       },
     },
+    {
+      provide: CHAIN_JOB_QUEUE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppEnv, true>) => {
+        const redisUrl = config.get("REDIS_URL", { infer: true });
+        if (redisUrl) {
+          return new BullMqChainJobQueue(redisUrl);
+        }
+        return new NoopChainJobQueue();
+      },
+    },
     ChainSubmissionsService,
   ],
-  exports: [BLOCKCHAIN_GATEWAY, ChainSubmissionsService],
+  exports: [BLOCKCHAIN_GATEWAY, CHAIN_JOB_QUEUE, ChainSubmissionsService],
 })
 export class BlockchainModule {}

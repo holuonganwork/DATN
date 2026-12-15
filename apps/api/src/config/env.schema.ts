@@ -3,6 +3,37 @@ import { z } from "zod";
 const DEFAULT_DEV_DB = "postgresql://certuser:certdb@localhost:5433/certchain_dev?schema=public";
 const DEFAULT_DEV_SIGNING_KEY = ["dev", "jwt", "signing", "key", "local", "32b"].join("-");
 
+const parseOptionalBoolean = (value: unknown): unknown => {
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return value === null ? undefined : value;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "") return undefined;
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
+  return value;
+};
+
+const parseTrustProxy = (value: unknown): unknown => {
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return value === null ? undefined : value;
+  }
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "" || normalized === "false") return false;
+    if (normalized === "true") return true;
+    if (/^[1-9]\d*$/.test(normalized)) {
+      return Number(normalized);
+    }
+  }
+  return value;
+};
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -25,6 +56,22 @@ export const envSchema = z.object({
   ISSUANCE_MODE: z.enum(["offchain", "mock", "evm"]).default("offchain"),
   EVM_RPC_URL: z.string().trim().url().optional(),
   EVM_RPC_TIMEOUT_MS: z.coerce.number().int().positive().max(60000).default(10000),
+  REDIS_URL: z.string().trim().url().optional(),
+  WORKER_HEALTH_URL: z.string().trim().url().optional(),
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  STORAGE_LOCAL_DIR: z.string().min(1).default("./storage-data"),
+  PUBLIC_VERIFY_BASE_URL: z.string().trim().url().default("http://localhost:5173"),
+  S3_ENDPOINT: z.string().trim().url().optional(),
+  S3_BUCKET: z.string().trim().min(1).optional(),
+  S3_REGION: z.string().trim().min(1).default("us-east-1"),
+  S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+  S3_SECRET_KEY: z.string().trim().min(1).optional(),
+  ENABLE_SWAGGER: z.preprocess(parseOptionalBoolean, z.boolean().optional()),
+  TRUST_PROXY: z.preprocess(
+    parseTrustProxy,
+    z.union([z.boolean(), z.number().int().positive()]).default(false),
+  ),
+  AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -38,6 +85,26 @@ export const validateEnv = (raw: Record<string, unknown>): AppEnv => {
       typeof raw.EVM_RPC_URL === "string" && raw.EVM_RPC_URL.trim() === ""
         ? undefined
         : raw.EVM_RPC_URL,
+    REDIS_URL:
+      typeof raw.REDIS_URL === "string" && raw.REDIS_URL.trim() === "" ? undefined : raw.REDIS_URL,
+    WORKER_HEALTH_URL:
+      typeof raw.WORKER_HEALTH_URL === "string" && raw.WORKER_HEALTH_URL.trim() === ""
+        ? undefined
+        : raw.WORKER_HEALTH_URL,
+    S3_ENDPOINT:
+      typeof raw.S3_ENDPOINT === "string" && raw.S3_ENDPOINT.trim() === ""
+        ? undefined
+        : raw.S3_ENDPOINT,
+    S3_BUCKET:
+      typeof raw.S3_BUCKET === "string" && raw.S3_BUCKET.trim() === "" ? undefined : raw.S3_BUCKET,
+    S3_ACCESS_KEY_ID:
+      typeof raw.S3_ACCESS_KEY_ID === "string" && raw.S3_ACCESS_KEY_ID.trim() === ""
+        ? undefined
+        : raw.S3_ACCESS_KEY_ID,
+    S3_SECRET_KEY:
+      typeof raw.S3_SECRET_KEY === "string" && raw.S3_SECRET_KEY.trim() === ""
+        ? undefined
+        : raw.S3_SECRET_KEY,
   };
   const parsed = envSchema.safeParse(normalizedRaw);
   if (!parsed.success) {
@@ -74,6 +141,12 @@ export const validateEnv = (raw: Record<string, unknown>): AppEnv => {
         "Invalid environment configuration: JWT_SIGNING_KEY must be at least 32 characters and cannot use the dev default in production",
       );
     }
+  }
+
+  if (parsed.data.AUTH_COOKIE_SAME_SITE === "none" && parsed.data.NODE_ENV !== "production") {
+    throw new Error(
+      "Invalid environment configuration: AUTH_COOKIE_SAME_SITE=none requires NODE_ENV=production (HTTPS Secure cookies)",
+    );
   }
 
   return parsed.data;

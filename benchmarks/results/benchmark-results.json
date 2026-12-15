@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-12-14T18:20:58.459Z",
+  "environment": {
+    "nodeVersion": "v22.12.0",
+    "foundry": "forge Version: 1.4.3-stable",
+    "solidity": "0.8.28+commit.7893614a",
+    "evmChainId": 31337,
+    "os": "win32 10.0.26300 (x64)",
+    "cpus": "Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz",
+    "certChainRegistryAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "perCredentialRegistryAddress": "0x8464135c8f25da09e49bc8782676a84730c318bc"
+  },
+  "revocationComparison": {
+    "optionAGas": 0,
+    "optionBGas": 31192,
+    "optionCGasAtBatch1000": 71750
+  },
+  "eventRecoveryBenchmark": {
+    "blocksScanned": 69,
+    "logsFound": 9,
+    "uniqueEventsAfterDedupe": 9,
+    "duplicatesOnReplay": 0,
+    "backfillMs": 1.53
+  },
+  "correctnessFromMatrix": {
+    "totalCases": 17,
+    "passedCases": 17,
+    "falseAccepts": 0
+  },
+  "batchComparisons": [
+    {
+      "batchSize": 1,
+      "optionA": {
+        "issueMs": 1.03,
+        "totalGas": 0,
+        "gasPerCredential": 0,
+        "txCount": 0,
+        "verifyP50Ms": 0.05,
+        "verifyP95Ms": 0.09,
+        "jsonBytes": 470,
+        "independentWithoutApi": false
+      },
+      "optionB": {
+        "measurementMode": "measured",
+        "issueMs": 5.9,
+        "totalGas": 114383,
+        "gasPerCredential": 114383,
+        "txCount": 1,
+        "verifyP50Ms": 1.73,
+        "verifyP95Ms": 2.78,
+        "jsonBytes": 450,
+        "independentWithoutApi": true
+      },
+      "optionC": {
+        "measurementMode": "measured",
+        "merkleBuildMs": 9.8,
+        "publishTxMs": 27.37,
+        "issueTotalMs": 37.17,
+        "totalGas": 146249,
+        "gasPerCredential": 146249,
+        "txCount": 1,
+        "proofLength": 0,
+        "verifyP50Ms": 10.04,
+        "verifyP95Ms": 17.67,
+        "jsonBytes": 685,
+        "revokeGas": null,
+        "independentWithoutApi": true
+      }
+    },
+    {
+      "batchSize": 10,
+      "optionA": {
+        "issueMs": 0.4,
+        "totalGas": 0,
+        "gasPerCredential": 0,
+        "txCount": 0,
+        "verifyP50Ms": 0.03,
+        "verifyP95Ms": 0.03,
+        "jsonBytes": 472,
+        "independentWithoutApi": false
+      },
+      "optionB": {
+        "measurementMode": "measured",
+        "issueMs": 8.45,
+        "totalGas": 1143914,
+        "gasPerCredential": 114391.4,
+        "txCount": 10,
+        "verifyP50Ms": 0.9,
+        "verifyP95Ms": 1.72,
+        "jsonBytes": 452,
+        "independentWithoutApi": true
+      },
+      "optionC": {
+        "measurementMode": "measured",
+        "merkleBuildMs": 21.83,
+        "publishTxMs": 4.07,
+        "issueTotalMs": 25.9,
+        "totalGas": 146261,
+        "gasPerCredential": 14626.1,
+        "txCount": 1,
+        "proofLength": 3,
+        "verifyP50Ms": 7.96,
+        "verifyP95Ms": 13.23,
+        "jsonBytes": 894,
+        "revokeGas": null,
+        "independentWithoutApi": true
+      }
+    },
+    {
+      "batchSize": 100,
+      "optionA": {
+        "issueMs": 2.84,
+        "totalGas": 0,
+        "gasPerCredential": 0,
+        "txCount": 0,
+        "verifyP50Ms": 0.02,
+        "verifyP95Ms": 0.04,
+        "jsonBytes": 474,
+        "independentWithoutApi": false
+      },
+      "optionB": {
+        "measurementMode": "measured",
+        "issueMs": 193.21,
+        "totalGas": 11439176,
+        "gasPerCredential": 114391.76,
+        "txCount": 100,
+        "verifyP50Ms": 0.61,
+        "verifyP95Ms": 1.02,
+        "jsonBytes": 454,
+        "independentWithoutApi": true
+      },
+      "optionC": {
+        "measurementMode": "measured",
+        "merkleBuildMs": 130.07,
+        "publishTxMs": 25.98,
+        "issueTotalMs": 156.05,
+        "totalGas": 146273,
+        "gasPerCredential": 1462.73,
+        "txCount": 1,
+        "proofLength": 7,
+        "verifyP50Ms": 6.31,
+        "verifyP95Ms": 10.68,
+        "jsonBytes": 1173,
+        "revokeGas": null,
+        "independentWithoutApi": true
+      }
+    },
+    {
+      "batchSize": 1000,
+      "optionA": {
+        "issueMs": 44.1,
+        "totalGas": 0,
+        "gasPerCredential": 0,
+        "txCount": 0,
+        "verifyP50Ms": 0.02,
+        "verifyP95Ms": 0.04,
+        "jsonBytes": 476,
+        "independentWithoutApi": false
+      },
+      "optionB": {
+        "measurementMode": "measured",
+        "issueMs": 2394.85,
+        "totalGas": 114392000,
+        "gasPerCredential": 114392,
+        "txCount": 1000,
+        "verifyP50Ms": 0.62,
+        "verifyP95Ms": 0.9,
+        "jsonBytes": 456,
+        "independentWithoutApi": true
+      },
+      "optionC": {
+        "measurementMode": "measured",
+        "merkleBuildMs": 1677.51,
+        "publishTxMs": 33.48,
+        "issueTotalMs": 1710.99,
+        "totalGas": 146285,
+        "gasPerCredential": 146.29,
+        "txCount": 1,
+        "proofLength": 10,
+        "verifyP50Ms": 7.14,
+        "verifyP95Ms": 10.24,
+        "jsonBytes": 1383,
+        "revokeGas": 71750,
+        "independentWithoutApi": true
+      }
+    },
+    {
+      "batchSize": 10000,
+      "optionA": {
+        "issueMs": 224.48,
+        "totalGas": 0,
+        "gasPerCredential": 0,
+        "txCount": 0,
+        "verifyP50Ms": 0.03,
+        "verifyP95Ms": 0.04,
+        "jsonBytes": 478,
+        "independentWithoutApi": false
+      },
+      "optionB": {
+        "measurementMode": "measured_per_tx_extrapolated",
+        "issueMs": 23948.5,
+        "totalGas": 1143920000,
+        "gasPerCredential": 114392,
+        "txCount": 10000,
+        "verifyP50Ms": 0.95,
+        "verifyP95Ms": 1.73,
+        "jsonBytes": 458,
+        "independentWithoutApi": true
+      },
+      "optionC": {
+        "measurementMode": "measured",
+        "merkleBuildMs": 22730.44,
+        "publishTxMs": 33.36,
+        "issueTotalMs": 22763.8,
+        "totalGas": 146297,
+        "gasPerCredential": 14.63,
+        "txCount": 1,
+        "proofLength": 13,
+        "verifyP50Ms": 7.47,
+        "verifyP95Ms": 15.2,
+        "jsonBytes": 1593,
+        "revokeGas": null,
+        "independentWithoutApi": true
+      }
+    }
+  ]
+}

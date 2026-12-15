@@ -18,7 +18,10 @@ import { CredentialsModule } from "./modules/credentials/credentials.module";
 import { HealthController } from "./modules/health/health.controller";
 import { IssuanceModule } from "./modules/issuance/issuance.module";
 import { LearnersModule } from "./modules/learners/learners.module";
+import { HttpMetricsInterceptor } from "./modules/observability/http-metrics.interceptor";
+import { ObservabilityModule } from "./modules/observability/observability.module";
 import { OrganizationsModule } from "./modules/organizations/organizations.module";
+import { StorageModule } from "./modules/storage/storage.module";
 import { UsersModule } from "./modules/users/users.module";
 import { VerificationModule } from "./modules/verification/verification.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -32,6 +35,8 @@ import { PrismaModule } from "./prisma/prisma.module";
     }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
     PrismaModule,
+    StorageModule,
+    ObservabilityModule,
     IdempotencyModule,
     IssuanceModule,
     BlockchainModule,
@@ -51,6 +56,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],
 })

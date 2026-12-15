@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   BatchStatus,
@@ -24,6 +24,7 @@ import { AppEnv } from "../../config/env.schema";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { BLOCKCHAIN_GATEWAY } from "./blockchain.tokens";
+import { CHAIN_JOB_QUEUE, ChainJobQueue, NoopChainJobQueue } from "./chain-queue.port";
 import { SubmitChainTxDto } from "./dto/submit-chain-tx.dto";
 
 export interface BlockchainTransactionResponse {
@@ -68,6 +69,8 @@ export const mapBlockchainTransaction = (
 
 @Injectable()
 export class ChainSubmissionsService {
+  private readonly logger = new Logger(ChainSubmissionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppEnv, true>,
@@ -76,6 +79,9 @@ export class ChainSubmissionsService {
     @Optional()
     @Inject(ID_GENERATOR_PORT)
     private readonly idGenerator: IdGenerator = new UlidGenerator(),
+    @Optional()
+    @Inject(CHAIN_JOB_QUEUE)
+    private readonly chainQueue: ChainJobQueue = new NoopChainJobQueue(),
   ) {}
 
   async findOne(user: AuthenticatedUser, id: string): Promise<BlockchainTransactionResponse> {
@@ -165,6 +171,7 @@ export class ChainSubmissionsService {
         data: {
           txHash: normalizedTxHash,
           status: BlockchainTxStatus.SUBMITTED,
+          correlationId,
           failureCode: null,
           failureMessage: null,
         },
@@ -229,10 +236,25 @@ export class ChainSubmissionsService {
         where: { id: targetTx.id },
         data: {
           status: nextStatus,
+          correlationId,
           failureCode: verification.failureCode ?? null,
           failureMessage: verification.failureMessage ?? null,
         },
       });
+      try {
+        await this.chainQueue.enqueueTxCheck({
+          transactionId: targetTx.id,
+          operation: targetTx.operation,
+          chainId: targetTx.chainId,
+          registryAddress: targetTx.registryAddress,
+          txHash: normalizedTxHash,
+          correlationId,
+        });
+      } catch (queueError) {
+        this.logger.warn(
+          `Unable to enqueue BullMQ check for tx=${targetTx.id}: ${queueError instanceof Error ? queueError.message : String(queueError)}`,
+        );
+      }
       return { transaction: mapBlockchainTransaction(pendingTx), pending: true };
     }
 

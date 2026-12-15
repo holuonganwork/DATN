@@ -42,10 +42,11 @@ export class AuthController {
     const result = await this.authService.login(dto, correlationId);
     const nodeEnv = this.config.get("NODE_ENV", { infer: true });
     const expiresIn = this.config.get("JWT_EXPIRES_IN", { infer: true });
+    const sameSite = this.config.get("AUTH_COOKIE_SAME_SITE", { infer: true });
     res.cookie(
       AUTH_COOKIE_NAME,
       result.accessToken,
-      buildAuthCookieOptions(nodeEnv, parseExpiresInMs(expiresIn)),
+      buildAuthCookieOptions(nodeEnv, parseExpiresInMs(expiresIn), sameSite),
     );
     return result;
   }
@@ -61,7 +62,8 @@ export class AuthController {
   ) {
     const rawToken = ExtractJwt.fromAuthHeaderAsBearerToken()(req) ?? extractTokenFromCookie(req);
     const nodeEnv = this.config.get("NODE_ENV", { infer: true });
-    res.clearCookie(AUTH_COOKIE_NAME, buildClearAuthCookieOptions(nodeEnv));
+    const sameSite = this.config.get("AUTH_COOKIE_SAME_SITE", { infer: true });
+    res.clearCookie(AUTH_COOKIE_NAME, buildClearAuthCookieOptions(nodeEnv, sameSite));
     return this.authService.logout(rawToken, correlationId);
   }
 

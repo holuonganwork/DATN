@@ -26,6 +26,11 @@ export class UpdateUserDto {
   @IsString()
   organizationId?: string | null;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  learnerId?: string | null;
+
   @ApiPropertyOptional({ minLength: 6 })
   @IsOptionalNonNull()
   @IsString()

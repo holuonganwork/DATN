@@ -43,12 +43,14 @@ export class LearnersController {
   }
 
   @Get()
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Danh sách học viên trong phạm vi tổ chức" })
   list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListLearnersQueryDto) {
     return this.learnersService.findAll(user, query);
   }
 
   @Get(":id")
+  @Roles(Role.SYSTEM_ADMIN, Role.ISSUER_OPERATOR, Role.ISSUER_APPROVER, Role.AUDITOR)
   @ApiOperation({ summary: "Chi tiết học viên" })
   getOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.learnersService.findOne(user, id);

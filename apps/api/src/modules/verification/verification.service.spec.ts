@@ -221,4 +221,59 @@ describe("VerificationService (unit)", () => {
       "UNAVAILABLE",
     );
   });
+
+  it("verifies pdfSha256 when provided (PASS on match, INVALID on mismatch, SKIPPED when omitted)", async () => {
+    const pdfHash = `0x${"a".repeat(64)}`;
+    const payloadWithPdf = {
+      ...payload,
+      pdfSha256: pdfHash,
+    };
+    const payloadDigest = computePayloadDigest(payloadWithPdf);
+    const tree = buildMerkleTree([{ key: payloadWithPdf.credentialId, anchor, payloadDigest }]);
+    const pkgWithPdf: CredentialPackage = {
+      payload: payloadWithPdf,
+      anchor,
+      proof: {
+        leaf: tree.leaves[payloadWithPdf.credentialId],
+        path: tree.proofs[payloadWithPdf.credentialId],
+        root: tree.root,
+      },
+    };
+
+    const mockPrisma = {
+      batch: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: anchor.batchId,
+          code: "BATCH-001",
+          organizationId: anchor.issuerId,
+          status: "CONFIRMED",
+          merkleRoot: pkgWithPdf.proof.root,
+        }),
+      },
+      credential: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: payloadWithPdf.credentialId,
+          code: "CERT-PDF-0001",
+          batchId: anchor.batchId,
+          status: "ISSUED",
+          leaf: pkgWithPdf.proof.leaf,
+          payloadDigest,
+        }),
+      },
+    } as unknown as PrismaService;
+
+    const service = new VerificationService(mockPrisma, mockConfig, clock);
+
+    const skippedReport = await service.verifyPackage(pkgWithPdf);
+    expect(skippedReport.result).toBe("VALID");
+    expect(skippedReport.checks.find((c) => c.key === "pdf_sha256")?.status).toBe("SKIPPED");
+
+    const passReport = await service.verifyPackage(pkgWithPdf, pdfHash.toUpperCase());
+    expect(passReport.result).toBe("VALID");
+    expect(passReport.checks.find((c) => c.key === "pdf_sha256")?.status).toBe("PASS");
+
+    const failReport = await service.verifyPackage(pkgWithPdf, `0x${"b".repeat(64)}`);
+    expect(failReport.result).toBe("INVALID");
+    expect(failReport.checks.find((c) => c.key === "pdf_sha256")?.status).toBe("FAIL");
+  });
 });

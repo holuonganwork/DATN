@@ -1,5 +1,10 @@
 export type OrganizationStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "REVOKED";
-export type UserRole = "SYSTEM_ADMIN" | "ISSUER_OPERATOR" | "ISSUER_APPROVER" | "AUDITOR";
+export type UserRole =
+  | "SYSTEM_ADMIN"
+  | "ISSUER_OPERATOR"
+  | "ISSUER_APPROVER"
+  | "AUDITOR"
+  | "HOLDER";
 export type CourseStatus = "ACTIVE" | "ARCHIVED";
 
 export type BatchStatus =
@@ -157,7 +162,14 @@ export interface AppPaginationState {
 }
 
 export type PublicPage = "home" | "verifier" | "directory" | "standards";
-export type ConsolePage = "overview" | "batches" | "credentials" | "catalog" | "admin" | "events";
+export type ConsolePage =
+  | "overview"
+  | "batches"
+  | "credentials"
+  | "catalog"
+  | "admin"
+  | "events"
+  | "holder";
 export type VerifierMode = "lookup" | "inspector";
 export type IssuerSubTab = "batches" | "credentials" | "catalog";
 
@@ -188,6 +200,7 @@ export interface SessionUser {
   displayName: string;
   role: UserRole;
   organizationId: string | null;
+  learnerId?: string | null;
   organization: SessionOrganization | null;
 }
 

@@ -9,25 +9,33 @@ import { AppEnv } from "./config/env.schema";
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
+  const nodeEnv = config.get("NODE_ENV", { infer: true });
   const port = config.get("PORT", { infer: true });
   const webOrigin = config.get("WEB_ORIGIN", { infer: true });
+  const trustProxy = config.get("TRUST_PROXY", { infer: true });
+  const enableSwagger = config.get("ENABLE_SWAGGER", { infer: true });
 
-  configureApp(app, webOrigin);
+  configureApp(app, webOrigin, trustProxy);
+  app.enableShutdownHooks();
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle("CertChain Off-Chain Business API")
-    .setDescription(
-      "API nghiệp vụ phát hành và xác thực chứng chỉ đào tạo (phiên bản off-chain T-023)",
-    )
-    .setVersion("1.0")
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("docs", app, document);
+  const shouldEnableSwagger = enableSwagger ?? nodeEnv !== "production";
+  if (shouldEnableSwagger) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle("CertChain Business API")
+      .setDescription(
+        "API phát hành, quản lý, thu hồi và xác thực chứng chỉ đào tạo (offchain / mock / evm)",
+      )
+      .setVersion("1.0")
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup("docs", app, document);
+  }
 
-  await app.listen(port);
+  await app.listen(port, "0.0.0.0");
   const logger = new Logger("Bootstrap");
-  logger.log(`API server listening on http://localhost:${port}/v1 (Swagger: /docs)`);
+  const docsHint = shouldEnableSwagger ? "Swagger: /docs" : "Swagger: disabled";
+  logger.log(`API server listening on http://0.0.0.0:${port}/v1 (${docsHint})`);
 }
 
 void bootstrap();

@@ -28,7 +28,7 @@ import {
   type WalletAuthorizeResponse,
   type WalletRevokeResponse,
 } from "../domain";
-import { apiRequest, apiRequestDetailed } from "./apiClient";
+import { API_BASE_URL, ApiError, apiRequest, apiRequestDetailed } from "./apiClient";
 
 const canReadAudit = (role: UserRole): boolean =>
   role === "SYSTEM_ADMIN" || role === "AUDITOR";
@@ -308,8 +308,39 @@ export const listCredentialsPage = (
 
 export const listCredentials = async () => (await listCredentialsPage()).items;
 
+export const listHolderCredentials = () =>
+  apiRequest<Credential[]>("/holder/credentials");
+
 export const getCredentialPackage = (id: string) =>
   apiRequest<CredentialPackage>(`/credentials/${id}/package`);
+
+export const downloadCredentialPdf = async (
+  idOrCode: string,
+): Promise<{ blob: Blob; fileName: string; sha256: string | null }> => {
+  const response = await fetch(`${API_BASE_URL}/credentials/${encodeURIComponent(idOrCode)}/pdf`, {
+    method: "GET",
+    credentials: "include",
+  });
+  if (!response.ok) {
+    let message = `Không tải được tệp PDF (HTTP ${response.status}).`;
+    let code = "HTTP_ERROR";
+    try {
+      const errBody = (await response.json()) as { error?: { code?: string; message?: string } };
+      if (errBody.error?.message) message = errBody.error.message;
+      if (errBody.error?.code) code = errBody.error.code;
+    } catch {
+      // ignore non-json error response
+    }
+    throw new ApiError(response.status, code, message);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const fileName = match?.[1] ?? `${idOrCode}.pdf`;
+  const sha256 = response.headers.get("x-certchain-pdf-sha256");
+  return { blob, fileName, sha256 };
+};
 
 export const revokeCredential = (id: string, reason: string) =>
   apiRequest<Credential>(`/credentials/${id}/revoke`, {
@@ -383,10 +414,16 @@ export const listAudit = async () => (await listAuditPage()).items;
 export const verifyByCode = (code: string) =>
   apiRequest<PublicVerification>(`/public/credentials/${encodeURIComponent(code)}`);
 
-export const verifyPackage = (pkg: CredentialPackage | Record<string, unknown>) =>
+export const verifyPackage = (
+  pkg: CredentialPackage | Record<string, unknown>,
+  pdfSha256?: string,
+) =>
   apiRequest<VerificationReportResponse>("/verifications", {
     method: "POST",
-    body: { package: pkg },
+    body: {
+      package: pkg,
+      ...(pdfSha256 ? { pdfSha256 } : {}),
+    },
   });
 
 export interface WorkspaceQueryParams {
@@ -417,6 +454,29 @@ export async function loadWorkspace(
       ...createInitialState(),
       issuanceMode: health.mode,
       organizations,
+    };
+  }
+
+  if (user.role === "HOLDER") {
+    const [health, organizations, holderCredentials] = await Promise.all([
+      healthPromise,
+      listPublicIssuers(),
+      listHolderCredentials(),
+    ]);
+    const baseState = createInitialState();
+    return {
+      ...baseState,
+      issuanceMode: health.mode,
+      organizations,
+      credentials: holderCredentials,
+      pagination: {
+        ...baseState.pagination,
+        credentials: {
+          page: 1,
+          pageSize: Math.max(holderCredentials.length, DEFAULT_PAGE_SIZE),
+          total: holderCredentials.length,
+        },
+      },
     };
   }
 
