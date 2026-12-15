@@ -34,6 +34,7 @@ node benchmarks/generate-charts.mjs
 - Báo cáo Kiểm thử & Ma trận 17 ca: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md)
 - Báo cáo Benchmark 3 phương án A/B/C & Biểu đồ SVG: [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)
 - Playbook vận hành & kỹ thuật toàn diện: [`docs/PLAYBOOK.md`](docs/PLAYBOOK.md)
+- Bộ sơ đồ kiến trúc, dữ liệu & quy trình (Mermaid): [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md)
 - Hướng dẫn đóng gói & triển khai Docker Compose: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 - Worker/Indexer & cơ chế phục hồi checkpoint: [`docs/worker-indexer.md`](docs/worker-indexer.md)
 - Verifier độc lập (SDK / CLI / Static Web): [`docs/independent-verifier.md`](docs/independent-verifier.md)
