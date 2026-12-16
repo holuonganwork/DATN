@@ -1,0 +1,144 @@
+{
+  "run_id": "20261216172355-1070d4c0",
+  "task_id": "T-045",
+  "status": "failed",
+  "started_at": "2026-12-16T17:23:55.173Z",
+  "completed_at": "2026-12-16T17:27:20.243Z",
+  "phase": "finalize",
+  "files_changed": [
+    "harness/context/current-state.md",
+    "project/README.md",
+    "project/docs/diagrams/certchain-system-diagrams.drawio"
+  ],
+  "internal_files_changed": [
+    "harness/runtime/runs/20261216172355-1070d4c0/events.jsonl",
+    "harness/runtime/runs/20261216172355-1070d4c0/run.json",
+    "harness/state/active-task.json",
+    "harness/state/project-state.json"
+  ],
+  "execution": {
+    "ok": true,
+    "manual_required": false,
+    "commands": [
+      {
+        "kind": "execution",
+        "index": 0,
+        "attempt": 0,
+        "name": "doctor",
+        "command": "node harness/runner/harness.mjs doctor",
+        "started_at": "2026-12-16T17:26:43.658Z",
+        "finished_at": "2026-12-16T17:26:44.041Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "{\n  \"ok\": true,\n  \"checked_at\": \"2026-12-16T17:26:44.024Z\",\n  \"root\": \"F:\\\\DATN\\\\harness\",\n  \"checks\": [\n    {\n      \"name\": \"directory:harness/runtime\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/runtime/runs\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/state\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/tasks\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"directory:harness/schemas\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"node_version\",\n      \"ok\": true,\n      \"value\": \"v22.12.0\"\n    },\n    {\n      \"name\": \"tasks:inbox\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:ready\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 1\n    },\n    {\n      \"name\": \"tasks:active\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:blocked\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 0\n    },\n    {\n      \"name\": \"tasks:done\",\n      \"ok\": true,\n      \"errors\": [],\n      \"warnings\": [],\n      \"count\": 44\n    },\n    {\n      \"name\": \"task_count\",\n      \"ok\": true,\n      \"count\": 45,\n      \"expected_minimum\": 12\n    }\n  ]\n}\n",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/001-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/001-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 1,
+        "attempt": 0,
+        "name": "validate-secrets",
+        "command": "node harness/runner/harness.mjs validate-secrets project/docs/diagrams/certchain-system-diagrams.drawio project/README.md",
+        "started_at": "2026-12-16T17:26:44.046Z",
+        "finished_at": "2026-12-16T17:26:44.184Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "{\n  \"ok\": true,\n  \"findings\": []\n}\n",
+        "stderr": "",
+        "stdout_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/002-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/002-execution-0.stderr.log"
+      },
+      {
+        "kind": "execution",
+        "index": 2,
+        "attempt": 0,
+        "name": "diff-check",
+        "command": "git diff --check",
+        "started_at": "2026-12-16T17:26:44.192Z",
+        "finished_at": "2026-12-16T17:26:44.318Z",
+        "exit_code": 0,
+        "signal": null,
+        "timed_out": false,
+        "stdout": "",
+        "stderr": "warning: in the working copy of 'harness/state/active-task.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'harness/state/project-state.json', LF will be replaced by CRLF the next time Git touches it\nwarning: in the working copy of 'project/README.md', LF will be replaced by CRLF the next time Git touches it\n",
+        "stdout_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/003-execution-0.stdout.log",
+        "stderr_file": "harness/runtime/runs/20261216172355-1070d4c0/commands/003-execution-0.stderr.log"
+      }
+    ]
+  },
+  "validation": {
+    "ok": true,
+    "manual_required": false,
+    "changed_files": [
+      "harness/context/current-state.md",
+      "harness/state/active-task.json",
+      "harness/state/project-state.json",
+      "project/README.md",
+      "harness/runtime/runs/20261216172355-1070d4c0/events.jsonl",
+      "harness/runtime/runs/20261216172355-1070d4c0/run.json",
+      "project/docs/diagrams/certchain-system-diagrams.drawio"
+    ],
+    "checks": [
+      {
+        "name": "task_schema",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "scope",
+        "ok": true,
+        "errors": [],
+        "files": [
+          "harness/context/current-state.md",
+          "harness/state/active-task.json",
+          "harness/state/project-state.json",
+          "project/README.md",
+          "harness/runtime/runs/20261216172355-1070d4c0/events.jsonl",
+          "harness/runtime/runs/20261216172355-1070d4c0/run.json",
+          "project/docs/diagrams/certchain-system-diagrams.drawio"
+        ]
+      },
+      {
+        "name": "secrets",
+        "ok": true,
+        "findings": []
+      },
+      {
+        "name": "quality",
+        "ok": true,
+        "errors": [],
+        "warnings": [],
+        "findings": []
+      },
+      {
+        "name": "commands",
+        "ok": true,
+        "errors": [],
+        "warnings": []
+      },
+      {
+        "name": "event_log",
+        "ok": true,
+        "errors": [],
+        "count": 17
+      }
+    ]
+  },
+  "remaining_risks": [
+    "Thiếu evidence: report, validation"
+  ],
+  "evidence": {
+    "required": true,
+    "report": "harness/evidence/task-reports/T-045-20261216172355-1070d4c0.md",
+    "validation": "harness/evidence/validation/T-045-20261216172355-1070d4c0.json",
+    "missing": [
+      "report",
+      "validation"
+    ]
+  }
+}
