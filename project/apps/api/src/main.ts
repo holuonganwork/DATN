@@ -14,8 +14,9 @@ async function bootstrap(): Promise<void> {
   const webOrigin = config.get("WEB_ORIGIN", { infer: true });
   const trustProxy = config.get("TRUST_PROXY", { infer: true });
   const enableSwagger = config.get("ENABLE_SWAGGER", { infer: true });
+  const webDistDir = config.get("WEB_DIST_DIR", { infer: true });
 
-  configureApp(app, webOrigin, trustProxy);
+  configureApp(app, webOrigin, trustProxy, webDistDir);
   app.enableShutdownHooks();
 
   const shouldEnableSwagger = enableSwagger ?? nodeEnv !== "production";

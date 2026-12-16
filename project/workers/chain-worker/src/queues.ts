@@ -1,5 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
+import { buildWorkerRedisOptions } from "./config";
 import { WorkerLogger } from "./logger";
 import { ChainReconciler, ChainTxJobPayload } from "./reconciler";
 
@@ -30,10 +31,7 @@ export class WorkerQueueManager {
     this.logger = options.logger;
     this.maxRetries = options.maxRetries;
     this.backoffMs = options.backoffMs;
-    this.connection = new IORedis(options.redisUrl, {
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    });
+    this.connection = new IORedis(options.redisUrl, buildWorkerRedisOptions(options.redisUrl));
     this.connection.on("error", (err) => {
       this.logger.warn("redis_connection_error", "worker-redis", { message: err.message });
     });

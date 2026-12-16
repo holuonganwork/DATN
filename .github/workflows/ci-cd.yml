@@ -1,0 +1,390 @@
+name: CertChain CI/CD (Heroku)
+
+on:
+  push:
+    branches:
+      - main
+      - Build-BE
+  pull_request:
+    branches:
+      - main
+      - Build-BE
+  workflow_dispatch:
+    inputs:
+      deploy_to_heroku:
+        description: "Deploy to Heroku Container Registry after CI passes"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-node:
+    name: CI · Packages, API, Worker & Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            project/package-lock.json
+            project/apps/web/package-lock.json
+            project/apps/verifier-web/package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Build and test shared packages & CLI
+        run: |
+          npm run build --workspace @certchain/blockchain
+          npm run build --workspace @certchain/pdf
+          npm test --workspace @certchain/pdf
+          npm run build --workspace @certchain/verifier-sdk
+          npm test --workspace @certchain/verifier-sdk
+          npm run build --workspace @certchain/verifier-cli
+          npm test --workspace @certchain/verifier-cli
+
+      - name: Verify API (generate, format, lint, typecheck, unit test, build)
+        run: |
+          npm run db:generate --workspace certificate-api
+          npm run format:check --workspace certificate-api
+          npm run lint --workspace certificate-api
+          npm run typecheck --workspace certificate-api
+          npm test --workspace certificate-api
+          npm run build --workspace certificate-api
+
+      - name: Verify chain-worker (typecheck, config unit test, build)
+        run: |
+          npm run typecheck --workspace @certchain/chain-worker
+          npx --workspace @certchain/chain-worker tsc -p tsconfig.json
+          node --test workers/chain-worker/dist/test/config.test.js
+          npm run build --workspace @certchain/chain-worker
+
+      - name: Verify Web Portal (validate & build)
+        working-directory: project/apps/web
+        run: |
+          npm ci
+          node scripts/validate-web.mjs
+          npm run build
+
+      - name: Verify Standalone Verifier Web (build)
+        working-directory: project/apps/verifier-web
+        run: |
+          npm ci
+          npm run build
+
+  ci-api-e2e:
+    name: CI · API & Worker Integration (PostgreSQL + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: certuser
+          POSTGRES_PASSWORD: certdb
+          POSTGRES_DB: certchain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U certuser -d certchain_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Build internal packages and Prisma client
+        run: |
+          npm run build --workspace @certchain/blockchain
+          npm run build --workspace @certchain/pdf
+          npm run db:generate --workspace certificate-api
+
+      - name: Run API E2E test suite
+        working-directory: project/apps/api
+        env:
+          TEST_DATABASE_URL: postgresql://certuser:certdb@127.0.0.1:5432/certchain_test?schema=public
+          REDIS_URL: redis://127.0.0.1:6379
+        run: npm run test:e2e
+
+      - name: Run chain-worker integration tests
+        env:
+          TEST_DATABASE_URL: postgresql://certuser:certdb@127.0.0.1:5432/certchain_test?schema=public
+        run: npm test --workspace @certchain/chain-worker
+
+  ci-contracts:
+    name: CI · Smart Contracts (Foundry)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: project/contracts
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: project/contracts/package-lock.json
+
+      - name: Install Solidity dependencies
+        run: npm ci
+
+      - name: Install Foundry toolchain
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Run Foundry tests
+        run: forge test -vv
+
+  deploy-main-app:
+    name: CD · Deploy Main App (web + worker + release)
+    needs: [ci-node, ci-api-e2e, ci-contracts]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_to_heroku == true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate Heroku secrets
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_MAIN_APP: ${{ secrets.HEROKU_MAIN_APP }}
+        run: |
+          if [ -z "${HEROKU_API_KEY}" ] || [ -z "${HEROKU_MAIN_APP}" ]; then
+            echo "::error::Missing required GitHub Secrets: HEROKU_API_KEY and/or HEROKU_MAIN_APP"
+            exit 1
+          fi
+
+      - name: Login to Heroku Container Registry
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          echo "${HEROKU_API_KEY}" | docker login --username=_ --password-stdin registry.heroku.com
+
+      - name: Build, push, and release web, release, and worker images
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_MAIN_APP: ${{ secrets.HEROKU_MAIN_APP }}
+          VITE_BLOCK_EXPLORER_URL: ${{ vars.VITE_BLOCK_EXPLORER_URL }}
+        run: |
+          set -euo pipefail
+
+          WEB_IMAGE="registry.heroku.com/${HEROKU_MAIN_APP}/web"
+          RELEASE_IMAGE="registry.heroku.com/${HEROKU_MAIN_APP}/release"
+          WORKER_IMAGE="registry.heroku.com/${HEROKU_MAIN_APP}/worker"
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --load \
+            --file project/infra/heroku/Dockerfile.web \
+            --target web \
+            --build-arg VITE_API_BASE_URL=/v1 \
+            --build-arg "VITE_BLOCK_EXPLORER_URL=${VITE_BLOCK_EXPLORER_URL}" \
+            --cache-from type=gha,scope=heroku-web \
+            --cache-to type=gha,mode=max,scope=heroku-web \
+            --tag "${WEB_IMAGE}" \
+            project
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --load \
+            --file project/infra/heroku/Dockerfile.web \
+            --target release \
+            --build-arg VITE_API_BASE_URL=/v1 \
+            --build-arg "VITE_BLOCK_EXPLORER_URL=${VITE_BLOCK_EXPLORER_URL}" \
+            --cache-from type=gha,scope=heroku-web \
+            --tag "${RELEASE_IMAGE}" \
+            project
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --load \
+            --file project/workers/chain-worker/Dockerfile \
+            --cache-from type=gha,scope=heroku-worker \
+            --cache-to type=gha,mode=max,scope=heroku-worker \
+            --tag "${WORKER_IMAGE}" \
+            project
+
+          docker push "${WEB_IMAGE}"
+          docker push "${RELEASE_IMAGE}"
+          docker push "${WORKER_IMAGE}"
+
+          WEB_ID="$(docker inspect "${WEB_IMAGE}" --format='{{.Id}}')"
+          RELEASE_ID="$(docker inspect "${RELEASE_IMAGE}" --format='{{.Id}}')"
+          WORKER_ID="$(docker inspect "${WORKER_IMAGE}" --format='{{.Id}}')"
+
+          HTTP_CODE="$(curl -sS -o /tmp/heroku-release-resp.json -w '%{http_code}' \
+            -X PATCH "https://api.heroku.com/apps/${HEROKU_MAIN_APP}/formation" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/vnd.heroku+json; version=3.docker-releases" \
+            -H "Authorization: Bearer ${HEROKU_API_KEY}" \
+            -d "{\"updates\":[{\"type\":\"release\",\"docker_image\":\"${RELEASE_ID}\"},{\"type\":\"web\",\"docker_image\":\"${WEB_ID}\"},{\"type\":\"worker\",\"docker_image\":\"${WORKER_ID}\"}]}")"
+
+          echo "Heroku release API HTTP status: ${HTTP_CODE}"
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            cat /tmp/heroku-release-resp.json
+            exit 1
+          fi
+
+      - name: Verify main app health endpoint
+        env:
+          HEROKU_MAIN_APP: ${{ secrets.HEROKU_MAIN_APP }}
+        run: |
+          set -euo pipefail
+          HEALTH_URL="https://${HEROKU_MAIN_APP}.herokuapp.com/v1/health"
+          for attempt in $(seq 1 18); do
+            if curl -fsS "${HEALTH_URL}"; then
+              echo ""
+              echo "Main app is healthy."
+              exit 0
+            fi
+            echo "Attempt ${attempt}/18 failed; waiting 10s for release migration & dyno boot..."
+            sleep 10
+          done
+          echo "::error::Health check failed at ${HEALTH_URL}"
+          exit 1
+
+  deploy-verifier-app:
+    name: CD · Deploy Standalone Verifier Web
+    needs: [ci-node, ci-api-e2e, ci-contracts]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy_to_heroku == true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check optional HEROKU_VERIFIER_APP secret
+        id: check_verifier
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_VERIFIER_APP: ${{ secrets.HEROKU_VERIFIER_APP }}
+        run: |
+          if [ -z "${HEROKU_VERIFIER_APP}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "HEROKU_VERIFIER_APP secret is not set; skipping verifier-web deploy."
+            exit 0
+          fi
+          if [ -z "${HEROKU_API_KEY}" ]; then
+            echo "::error::Missing required GitHub Secret: HEROKU_API_KEY"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        if: steps.check_verifier.outputs.skip != 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Heroku Container Registry
+        if: steps.check_verifier.outputs.skip != 'true'
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          echo "${HEROKU_API_KEY}" | docker login --username=_ --password-stdin registry.heroku.com
+
+      - name: Build, push, and release verifier-web image
+        if: steps.check_verifier.outputs.skip != 'true'
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_VERIFIER_APP: ${{ secrets.HEROKU_VERIFIER_APP }}
+        run: |
+          set -euo pipefail
+
+          VERIFIER_IMAGE="registry.heroku.com/${HEROKU_VERIFIER_APP}/web"
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --load \
+            --file project/infra/heroku/Dockerfile.verifier-web \
+            --cache-from type=gha,scope=heroku-verifier \
+            --cache-to type=gha,mode=max,scope=heroku-verifier \
+            --tag "${VERIFIER_IMAGE}" \
+            project
+
+          docker push "${VERIFIER_IMAGE}"
+
+          VERIFIER_ID="$(docker inspect "${VERIFIER_IMAGE}" --format='{{.Id}}')"
+
+          HTTP_CODE="$(curl -sS -o /tmp/heroku-verifier-resp.json -w '%{http_code}' \
+            -X PATCH "https://api.heroku.com/apps/${HEROKU_VERIFIER_APP}/formation" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/vnd.heroku+json; version=3.docker-releases" \
+            -H "Authorization: Bearer ${HEROKU_API_KEY}" \
+            -d "{\"updates\":[{\"type\":\"web\",\"docker_image\":\"${VERIFIER_ID}\"}]}")"
+
+          echo "Heroku verifier release API HTTP status: ${HTTP_CODE}"
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            cat /tmp/heroku-verifier-resp.json
+            exit 1
+          fi
+
+      - name: Verify verifier-web health endpoint
+        if: steps.check_verifier.outputs.skip != 'true'
+        env:
+          HEROKU_VERIFIER_APP: ${{ secrets.HEROKU_VERIFIER_APP }}
+        run: |
+          set -euo pipefail
+          HEALTH_URL="https://${HEROKU_VERIFIER_APP}.herokuapp.com/nginx-health"
+          for attempt in $(seq 1 12); do
+            if curl -fsS "${HEALTH_URL}"; then
+              echo ""
+              echo "Verifier web app is healthy."
+              exit 0
+            fi
+            echo "Attempt ${attempt}/12 failed; waiting 5s..."
+            sleep 5
+          done
+          echo "::error::Health check failed at ${HEALTH_URL}"
+          exit 1
