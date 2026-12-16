@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateEnv } from "./env.schema";
+import { buildRedisConnectionOptions, normalizeHerokuDatabaseUrl } from "./heroku-env";
 
 describe("env.schema & test DB guard", () => {
   const validProdDb = "postgresql://produser:example@db.internal:5432/certchain_prod";
@@ -193,5 +194,34 @@ describe("env.schema & test DB guard", () => {
         TRUST_PROXY: "invalid",
       }),
     ).toThrow(/TRUST_PROXY/);
+  });
+
+  it("supports Heroku REDIS_TLS_URL, rediss TLS options, WEB_DIST_DIR, and Postgres SSL normalization", () => {
+    const herokuEnv = validateEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: validProdDb,
+      JWT_SIGNING_KEY: validProdSigningKey,
+      REDIS_URL: "redis://plain-host:6379",
+      REDIS_TLS_URL: "rediss://:pass@ec2-redis.example.com:6380",
+      WEB_DIST_DIR: "/app/apps/web/dist",
+    });
+    expect(herokuEnv.REDIS_URL).toBe("rediss://:pass@ec2-redis.example.com:6380");
+    expect(herokuEnv.WEB_DIST_DIR).toBe("/app/apps/web/dist");
+
+    const tlsOpts = buildRedisConnectionOptions("rediss://:pass@ec2-redis.example.com:6380");
+    expect(tlsOpts.tls).toEqual({ rejectUnauthorized: false });
+
+    const plainOpts = buildRedisConnectionOptions("redis://127.0.0.1:6379");
+    expect(plainOpts.tls).toBeUndefined();
+
+    expect(normalizeHerokuDatabaseUrl("postgres://u:p@ec2-db.amazonaws.com:5432/db", true)).toBe(
+      "postgres://u:p@ec2-db.amazonaws.com:5432/db?sslmode=require&sslaccept=accept_invalid_certs",
+    );
+    expect(normalizeHerokuDatabaseUrl("postgres://u:p@ec2-db.amazonaws.com:5432/db", false)).toBe(
+      "postgres://u:p@ec2-db.amazonaws.com:5432/db",
+    );
+    expect(normalizeHerokuDatabaseUrl("postgresql://u:p@localhost:5432/db", true)).toBe(
+      "postgresql://u:p@localhost:5432/db",
+    );
   });
 });

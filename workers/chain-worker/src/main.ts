@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { EvmBlockchainGateway, MockBlockchainGateway } from "@certchain/blockchain";
 import { ulid } from "ulid";
-import { validateWorkerEnv } from "./config";
+import { normalizeWorkerDatabaseUrl, validateWorkerEnv } from "./config";
 import { WorkerHealthServer } from "./health-server";
 import { WorkerLogger } from "./logger";
 import { WorkerMetrics } from "./metrics";
@@ -12,7 +12,8 @@ async function bootstrap(): Promise<void> {
   const env = validateWorkerEnv(process.env);
   const logger = new WorkerLogger();
   const metrics = new WorkerMetrics();
-  const prisma = new PrismaClient();
+  const databaseUrl = normalizeWorkerDatabaseUrl(env.DATABASE_URL, Boolean(process.env.DYNO));
+  const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
   await prisma.$connect();
 
   const gateway =

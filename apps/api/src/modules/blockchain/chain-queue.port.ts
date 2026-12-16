@@ -2,6 +2,7 @@ import { Logger, OnModuleDestroy } from "@nestjs/common";
 import { BlockchainOperation } from "@prisma/client";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
+import { buildRedisConnectionOptions } from "../../config/heroku-env";
 
 export const CHAIN_JOB_QUEUE = Symbol("CHAIN_JOB_QUEUE");
 
@@ -36,11 +37,7 @@ export class BullMqChainJobQueue implements ChainJobQueue, OnModuleDestroy {
   private readonly revokeQueue: Queue<EnqueueChainTxInput>;
 
   constructor(redisUrl: string) {
-    this.connection = new IORedis(redisUrl, {
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-      lazyConnect: true,
-    });
+    this.connection = new IORedis(redisUrl, buildRedisConnectionOptions(redisUrl));
     this.connection.on("error", (err) => {
       this.logger.warn(`Redis queue connection error: ${err.message}`);
     });

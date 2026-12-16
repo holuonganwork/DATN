@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pickRedisUrl } from "./heroku-env";
 
 const DEFAULT_DEV_DB = "postgresql://certuser:certdb@localhost:5433/certchain_dev?schema=public";
 const DEFAULT_DEV_SIGNING_KEY = ["dev", "jwt", "signing", "key", "local", "32b"].join("-");
@@ -72,6 +73,7 @@ export const envSchema = z.object({
     z.union([z.boolean(), z.number().int().positive()]).default(false),
   ),
   AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
+  WEB_DIST_DIR: z.string().trim().min(1).optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -85,12 +87,15 @@ export const validateEnv = (raw: Record<string, unknown>): AppEnv => {
       typeof raw.EVM_RPC_URL === "string" && raw.EVM_RPC_URL.trim() === ""
         ? undefined
         : raw.EVM_RPC_URL,
-    REDIS_URL:
-      typeof raw.REDIS_URL === "string" && raw.REDIS_URL.trim() === "" ? undefined : raw.REDIS_URL,
+    REDIS_URL: pickRedisUrl(raw),
     WORKER_HEALTH_URL:
       typeof raw.WORKER_HEALTH_URL === "string" && raw.WORKER_HEALTH_URL.trim() === ""
         ? undefined
         : raw.WORKER_HEALTH_URL,
+    WEB_DIST_DIR:
+      typeof raw.WEB_DIST_DIR === "string" && raw.WEB_DIST_DIR.trim() === ""
+        ? undefined
+        : raw.WEB_DIST_DIR,
     S3_ENDPOINT:
       typeof raw.S3_ENDPOINT === "string" && raw.S3_ENDPOINT.trim() === ""
         ? undefined

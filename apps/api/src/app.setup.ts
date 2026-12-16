@@ -1,21 +1,23 @@
+import path from "node:path";
 import { HttpStatus, INestApplication, ValidationPipe } from "@nestjs/common";
-import { json, text } from "express";
+import { Express, json, static as expressStatic, text } from "express";
 import helmet from "helmet";
 import { AppError } from "./common/errors/app-error";
 import { ERROR_CODES } from "./common/errors/error-codes";
+
+const SPA_FALLBACK_PATTERN = /^(?!\/(?:v1|docs)(?:\/|$)).*/;
 
 export const configureApp = (
   app: INestApplication,
   webOrigin: string,
   trustProxy: boolean | number = false,
+  webDistDir?: string,
 ): void => {
+  const httpServer = app.getHttpAdapter().getInstance() as Express;
   if (trustProxy !== false) {
-    const httpServer = app.getHttpAdapter().getInstance() as {
-      set?: (setting: string, val: boolean | number) => void;
-    };
-    httpServer.set?.("trust proxy", trustProxy);
+    httpServer.set("trust proxy", trustProxy);
   }
-  app.use(helmet());
+  app.use(helmet(webDistDir ? { contentSecurityPolicy: false } : undefined));
   app.use(json({ limit: "6mb" }));
   app.use(text({ type: ["text/csv", "text/plain"], limit: "6mb" }));
   app.enableCors({
@@ -43,4 +45,25 @@ export const configureApp = (
       },
     }),
   );
+
+  if (webDistDir) {
+    const resolvedWebDir = path.resolve(webDistDir);
+    const indexHtmlPath = path.join(resolvedWebDir, "index.html");
+    httpServer.use(
+      "/assets",
+      expressStatic(path.join(resolvedWebDir, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+      }),
+    );
+    httpServer.use(expressStatic(resolvedWebDir, { index: false }));
+    httpServer.get(SPA_FALLBACK_PATTERN, (_req, res, next) => {
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(indexHtmlPath, (err) => {
+        if (err) {
+          next(err);
+        }
+      });
+    });
+  }
 };

@@ -6,11 +6,17 @@ import {
   UserStatus,
 } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
+import { normalizeHerokuDatabaseUrl } from "../src/config/heroku-env";
 
 const DEFAULT_DB_URL = "postgresql://certuser:certdb@localhost:5433/certchain_dev?schema=public";
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = DEFAULT_DB_URL;
+} else {
+  process.env.DATABASE_URL = normalizeHerokuDatabaseUrl(
+    process.env.DATABASE_URL,
+    Boolean(process.env.DYNO),
+  );
 }
 
 const prisma = new PrismaClient();

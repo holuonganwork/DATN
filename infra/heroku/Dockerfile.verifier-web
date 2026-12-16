@@ -1,0 +1,40 @@
+# syntax=docker/dockerfile:1
+
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Root workspace packages supply @certchain/* sources and runtime deps (viem, noble, merkle-tree)
+COPY package.json package-lock.json ./
+COPY packages/credential-core ./packages/credential-core
+COPY packages/blockchain/package.json ./packages/blockchain/package.json
+COPY packages/pdf/package.json ./packages/pdf/package.json
+COPY packages/verifier-sdk/package.json ./packages/verifier-sdk/package.json
+COPY apps/verifier-cli/package.json ./apps/verifier-cli/package.json
+COPY apps/api/package.json ./apps/api/package.json
+COPY workers/chain-worker/package.json ./workers/chain-worker/package.json
+
+RUN npm ci
+
+COPY apps/verifier-web/package.json apps/verifier-web/package-lock.json ./apps/verifier-web/
+RUN npm --prefix /app/apps/verifier-web ci
+
+COPY packages/blockchain ./packages/blockchain
+COPY packages/verifier-sdk ./packages/verifier-sdk
+COPY apps/verifier-web ./apps/verifier-web
+
+RUN npm --prefix /app/apps/verifier-web run build
+
+FROM nginx:1.27-alpine AS runner
+
+ENV PORT=8080
+
+COPY --from=builder /app/apps/verifier-web/dist /usr/share/nginx/html
+COPY infra/heroku/verifier-nginx.conf.template /etc/nginx/templates/verifier-nginx.conf.template
+RUN sed -i 's/\r$//' /etc/nginx/templates/verifier-nginx.conf.template \
+  && chmod 0644 /etc/nginx/templates/verifier-nginx.conf.template
+
+# Clear nginx base image entrypoint so arbitrary non-root Heroku UIDs render into /tmp/nginx.conf
+ENTRYPOINT []
+USER 101
+CMD ["/bin/sh", "-c", "envsubst '${PORT}' < /etc/nginx/templates/verifier-nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g 'daemon off;'"]
