@@ -43,4 +43,3 @@ node benchmarks/generate-charts.mjs
 - Kiến trúc, Dữ liệu & API Contract: [`docs/architecture.md`](docs/architecture.md) · [`docs/data-model.md`](docs/data-model.md) · [`docs/api-contract.md`](docs/api-contract.md)
 - Thuật ngữ & Quyết định kiến trúc (ADR / Decisions): [`docs/glossary.md`](docs/glossary.md) · [`docs/adr/`](docs/adr/) · [`docs/decisions/`](docs/decisions/)
 - Tài liệu từng ứng dụng: [`apps/api/README.md`](apps/api/README.md) · [`apps/web/README.md`](apps/web/README.md)
-- Quy trình kiểm soát harness & Rules: [`../harness/`](../harness/) · [`AGENTS.md`](AGENTS.md)
